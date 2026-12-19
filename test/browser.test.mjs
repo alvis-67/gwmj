@@ -754,3 +754,208 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await pool.end();
   }
 });
+
+async function savePayLink(page, name, link) {
+  await page.click(`button[aria-label="PayMe ${name}"]`);
+  await page.waitForSelector(`input[aria-label="PayMe PayLink ${name}"]`);
+  await page.$eval(`input[aria-label="PayMe PayLink ${name}"]`, (input) => {
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.type(`input[aria-label="PayMe PayLink ${name}"]`, link);
+  await clickButton(page, "儲存 PayLink");
+  await page.waitForFunction((player) => {
+    const button = document.querySelector(`button[aria-label="PayMe ${player}"]`);
+    return button && button.textContent.trim() === "已加 PayMe";
+  }, {}, name);
+}
+
+test("settlement shows PayMe help, copyable amounts, and missing links", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await savePayLink(page, "東", "payme.hsbc/eastplayer");
+    await recordSelfDraw(page, "東", "3");
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const settle = await page.evaluate(() => {
+      const transfers = [...document.querySelectorAll(".transfer-list li")].map((row) => ({
+        text: row.innerText,
+        amount: row.querySelector(".transfer-amount")?.textContent,
+        payme: row.querySelector('a[href]')?.getAttribute("href") || null,
+        paymeLabel: row.querySelector('a[href]')?.textContent.trim() || null,
+        copy: [...row.querySelectorAll("button")].some((button) => button.textContent.trim() === "複製金額"),
+      }));
+      return {
+        balances: document.body.innerText.includes("+$24") || document.body.innerText.includes("贏 $24"),
+        transfers,
+        note: document.body.innerText.includes("網站唔會代你過數"),
+      };
+    });
+    assert.equal(settle.transfers.length, 3);
+    assert.equal(settle.transfers.every((row) => row.amount === "$8"), true);
+    assert.equal(settle.transfers.every((row) => row.copy), true);
+    assert.equal(settle.transfers.every((row) => row.payme === "https://payme.hsbc/eastplayer"), true);
+    assert.equal(settle.transfers.every((row) => row.paymeLabel === "用 PayMe 畀"), true);
+    assert.equal(settle.note, true);
+
+    await clickButton(page, "關閉");
+    await page.click('button[aria-label="PayMe 東"]');
+    await clickButton(page, "清除 PayLink");
+    await page.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="PayMe 東"]');
+      return button && button.textContent.trim() === "加 PayMe";
+    });
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const missing = await page.evaluate(() => document.body.innerText);
+    assert.equal(missing.includes("東 未加 PayMe"), true);
+    assert.equal(missing.includes("$8"), true);
+    assert.equal(missing.includes("用 PayMe 畀"), false);
+    assert.equal(missing.includes("建議過數"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("rename keeps a PayLink and 換人 does not give it to the new player", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await savePayLink(page, "東", "payme.hsbc/eastplayer");
+    await page.click('button[aria-label="改名 東"]');
+    await page.waitForSelector('input[aria-label="玩家名 東"]');
+    await page.$eval('input[aria-label="玩家名 東"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="玩家名 東"]', "東仔");
+    await clickButton(page, "完成");
+    await page.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="PayMe 東仔"]');
+      return button && button.textContent.trim() === "已加 PayMe";
+    });
+    await page.click('button[aria-label="換人 東仔"]');
+    await page.waitForSelector('input[aria-label="新玩家名"]');
+    await page.type('input[aria-label="新玩家名"]', "阿明");
+    await clickButton(page, "換人");
+    await page.waitForFunction(() => document.body.innerText.includes("阿明"));
+    const after = await page.evaluate(() => ({
+      newPayme: document.querySelector('button[aria-label="PayMe 阿明"]')?.textContent.trim(),
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+    }));
+    assert.equal(after.newPayme, "加 PayMe");
+    assert.equal(after.stored.payme, undefined);
+    assert.equal(after.stored.substitutions[0].left, "東仔");
+    assert.equal(after.stored.substitutions[0].leftPayme, "https://payme.hsbc/eastplayer");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("an old saved game without PayMe still opens", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.evaluate(() => {
+      localStorage.setItem("gd-mahjong:v1", JSON.stringify({
+        version: 1,
+        players: ["東", "南", "西", "北"],
+        cap: 8,
+        stakeId: "256",
+        started: true,
+        hands: [{ id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 3 }],
+        substitutions: [],
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("東 未加 PayMe"), true);
+    assert.equal(text.includes("$8"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("two phones share a PayLink on settlement", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+    await host.goto(server.url, { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room="));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
+    await guest.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
+    await clickButton(host, "開始計分");
+    await host.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await guest.waitForFunction(() => document.body.innerText.includes("記一手"), { timeout: 8000 });
+    await savePayLink(host, "南", "payme.hsbc/southplayer");
+    await guest.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="PayMe 南"]');
+      return button && button.textContent.trim() === "已加 PayMe";
+    }, { timeout: 12000 });
+    await recordSelfDraw(host, "南", "3");
+    await guest.waitForFunction(() => document.body.innerText.includes("+$24"), { timeout: 8000 });
+    await clickButton(guest, "結算");
+    await guest.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const guestSettle = await guest.evaluate(() => {
+      const links = [...document.querySelectorAll(".transfer-list a")].map((link) => link.getAttribute("href"));
+      return { links, text: document.body.innerText };
+    });
+    assert.equal(guestSettle.links.length, 3);
+    assert.equal(guestSettle.links.every((href) => href === "https://payme.hsbc/southplayer"), true);
+    assert.equal(guestSettle.text.includes("用 PayMe 畀"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
