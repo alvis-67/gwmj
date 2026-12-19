@@ -132,8 +132,30 @@ test("two clients see the same hand and a stale write is rejected", async () => 
   assert.equal(seen.at(-1).game.hands[0].id, "h1");
   assert.equal(seen.at(-1).game.hands[0].winBy, "self-draw");
   assert.equal(seen.at(-1).game.players[0], "東");
-  second.onLocal(seen.at(-1).game, () => {});
+  second.onLocal(seen.at(-1).game, (action) => seen.push(action));
   assert.equal(second.applying, false);
+
+  const withBao = canonicalGame({
+    ...withHand,
+    hands: [
+      ...withHand.hands,
+      {
+        id: "h-bao",
+        kind: "win",
+        winnerId: 1,
+        winBy: "bao-self-draw",
+        discarderId: 0,
+        declaredFan: 3,
+      },
+    ],
+  });
+  first.onLocal(withBao, () => {});
+  await first.flush();
+  assert.equal(first.version, 3);
+  await second.poll();
+  assert.equal(second.version, 3);
+  assert.equal(seen.at(-1).game.hands[1].winBy, "bao-self-draw");
+  second.onLocal(seen.at(-1).game, (action) => seen.push(action));
 
   second.version = 1;
   second.lastJson = "{}";
@@ -146,9 +168,10 @@ test("two clients see the same hand and a stale write is rejected", async () => 
   assert.match(second.status, /有人同時改咗/);
 
   const latest = await fetch(server.url + "/api/rooms/" + room.code).then((res) => res.json());
-  assert.equal(latest.version, 2);
-  assert.equal(latest.state.hands.length, 1);
+  assert.equal(latest.version, 3);
+  assert.equal(latest.state.hands.length, 2);
   assert.equal(latest.state.hands[0].id, "h1");
+  assert.equal(latest.state.hands[1].winBy, "bao-self-draw");
 
   const missing = await fetch(server.url + "/api/rooms/ZZZZZZ");
   assert.equal(missing.status, 404);

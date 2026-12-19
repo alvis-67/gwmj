@@ -62,6 +62,96 @@ test("Guangdong 8番 cap still scores 9番 as 8番", () => {
   assert.deepEqual(scored.deltas, [-128, 128, 0, 0]);
 });
 
+test("Guangdong 包自摸 charges one discarder three self-draw portions", () => {
+  const examples = [
+    { stakeId: "256", fan: 3, selfDraw: 8, discard: 16, bao: 24 },
+    { stakeId: "256", fan: 4, selfDraw: 16, discard: 32, bao: 48 },
+    { stakeId: "256", fan: 8, selfDraw: 64, discard: 128, bao: 192 },
+    { stakeId: "1024", fan: 3, selfDraw: 32, discard: 64, bao: 96 },
+    { stakeId: "1024", fan: 8, selfDraw: 256, discard: 512, bao: 768 },
+    { stakeId: "512", fan: 3, selfDraw: 16, discard: 32, bao: 48 },
+    { stakeId: "512", fan: 8, selfDraw: 128, discard: 256, bao: 384 },
+    { stakeId: "128", fan: 3, selfDraw: 4, discard: 8, bao: 12 },
+    { stakeId: "128", fan: 8, selfDraw: 32, discard: 64, bao: 96 },
+  ];
+  for (const example of examples) {
+    const game = canonicalGame(guangdong({
+      cap: 10,
+      stakeId: example.stakeId,
+      hands: [
+        { id: "bao", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, declaredFan: example.fan },
+        { id: "discard", kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, declaredFan: example.fan },
+        { id: "self", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: example.fan },
+      ],
+    }));
+    const bao = scoreHand(game, game.hands[0]);
+    const discard = scoreHand(game, game.hands[1]);
+    const selfDraw = scoreHand(game, game.hands[2]);
+    assert.equal(bao.payments.length, 1, `${example.stakeId} ${example.fan}`);
+    assert.equal(bao.payments[0].from, 1);
+    assert.equal(bao.payments[0].amount, example.bao);
+    assert.deepEqual(bao.deltas, [example.bao, -example.bao, 0, 0]);
+    assert.equal(discard.payments[0].amount, example.discard);
+    assert.deepEqual(discard.deltas, [example.discard, -example.discard, 0, 0]);
+    assert.equal(selfDraw.payments[0].amount, example.selfDraw);
+    assert.deepEqual(selfDraw.deltas, [example.selfDraw * 3, -example.selfDraw, -example.selfDraw, -example.selfDraw]);
+  }
+});
+
+test("Guangdong 8番 cap scores 9番 and 10番 包自摸 as 8番", () => {
+  for (const declaredFan of [9, 10]) {
+    const game = canonicalGame(guangdong({
+      cap: 8,
+      stakeId: "256",
+      hands: [
+        { id: "h1", kind: "win", winnerId: 2, winBy: "bao-self-draw", discarderId: 3, declaredFan },
+      ],
+    }));
+    const scored = scoreHand(game, game.hands[0]);
+    assert.equal(scored.capped, true);
+    assert.equal(scored.scoredFan, 8);
+    assert.equal(scored.payments[0].amount, 192);
+    assert.deepEqual(scored.deltas, [0, 0, 192, -192]);
+  }
+});
+
+test("Guangdong 10番 cap keeps 9番 and 10番 包自摸 on their own rows", () => {
+  const nine = canonicalGame(guangdong({
+    cap: 10,
+    stakeId: "256",
+    hands: [{ id: "h1", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, declaredFan: 9 }],
+  }));
+  const ten = canonicalGame(guangdong({
+    cap: 10,
+    stakeId: "256",
+    hands: [{ id: "h1", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, declaredFan: 10 }],
+  }));
+  assert.equal(scoreHand(nine, nine.hands[0]).capped, false);
+  assert.equal(scoreHand(nine, nine.hands[0]).payments[0].amount, 288);
+  assert.equal(scoreHand(ten, ten.hands[0]).payments[0].amount, 384);
+});
+
+test("old Guangdong discard and self-draw hands still score as before", () => {
+  const saved = {
+    version: 1,
+    players: ["東", "南", "西", "北"],
+    cap: 8,
+    stakeId: "256",
+    started: true,
+    hands: [
+      { id: "h1", kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, declaredFan: 3 },
+      { id: "h2", kind: "win", winnerId: 2, winBy: "self-draw", discarderId: null, declaredFan: 4 },
+    ],
+    substitutions: [],
+  };
+  const game = canonicalGame(saved);
+  assert.equal(game.hands[0].winBy, "discard");
+  assert.equal(game.hands[1].winBy, "self-draw");
+  assert.deepEqual(scoreHand(game, game.hands[0]).deltas, [16, -16, 0, 0]);
+  assert.deepEqual(scoreHand(game, game.hands[1]).deltas, [-16, -16, 48, -16]);
+  assert.deepEqual(balancesOf(game), [0, -32, 48, -16]);
+});
+
 test("mainland 10/20 pays the agreed win and kong amounts", () => {
   const game = canonicalGame(mainland());
   assert.deepEqual(

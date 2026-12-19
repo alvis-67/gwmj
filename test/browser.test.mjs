@@ -35,6 +35,27 @@ async function recordSelfDraw(page, name, fan) {
   await clickButton(page, "確認入帳");
 }
 
+async function clickSheetChoice(page, legend, label) {
+  const clicked = await page.evaluate((group, text) => {
+    const fieldset = [...document.querySelectorAll(".sheet fieldset")].find((el) => el.querySelector("legend")?.textContent === group);
+    const button = [...(fieldset?.querySelectorAll("button") || [])].find((el) => el.getAttribute("aria-label") === text);
+    if (!button) return false;
+    button.click();
+    return true;
+  }, legend, label);
+  assert.equal(clicked, true, `${legend} ${label}`);
+}
+
+async function recordGuangdongWin(page, { winner, winBy, discarder, fan }) {
+  await clickButton(page, "記一手");
+  await page.waitForSelector(".sheet");
+  await clickSheetChoice(page, "邊個食糊", winner);
+  await clickSheetChoice(page, "點贏", winBy);
+  if (discarder) await clickSheetChoice(page, "邊個出銃", discarder);
+  await clickSheetChoice(page, "幾多番", `${fan}番`);
+  await clickButton(page, "確認入帳");
+}
+
 async function recordMainland(page, kind, player, extra) {
   await clickButton(page, "記一筆");
   await page.waitForSelector(".sheet");
@@ -73,6 +94,177 @@ test("local mode still scores when sync is unavailable", async () => {
     await recordSelfDraw(page, "東", "3");
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
     await page.waitForFunction(() => document.body.innerText.includes("+$24"));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("Guangdong 包自摸 charges one player three self-draw portions", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await clickButton(page, "記一手");
+    await page.waitForSelector(".sheet");
+    const sheetText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(sheetText.includes("包自摸"), true);
+    assert.equal(sheetText.includes("自摸"), true);
+    assert.equal(sheetText.includes("出銃"), true);
+    await clickButton(page, "關閉");
+
+    await recordGuangdongWin(page, { winner: "東", winBy: "包自摸", discarder: "南", fan: "3" });
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 3番 · 南包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$24"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("−$24"), true);
+    assert.equal(text.includes("+$24"), true);
+
+    await clickButton(page, "即時賽果");
+    await page.waitForFunction(() => document.body.innerText.includes("即時賽果"));
+    const live = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".live-card")];
+      return cards.map((card) => ({
+        name: card.querySelector(".live-name")?.textContent,
+        receive: card.classList.contains("is-receive"),
+        pay: card.classList.contains("is-pay"),
+        color: getComputedStyle(card.querySelector(".live-balance")).color,
+        text: card.innerText,
+      }));
+    });
+    assert.equal(live[0].receive, true);
+    assert.equal(live[0].color, "rgb(26, 79, 139)");
+    assert.equal(live[0].text.includes("+$24"), true);
+    assert.equal(live[1].pay, true);
+    assert.equal(live[1].color, "rgb(157, 28, 28)");
+    assert.equal(live[1].text.includes("−$24"), true);
+    assert.equal(live[2].text.includes("$0"), true);
+    await clickButton(page, "返去計分");
+
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const settle = await page.evaluate(() => {
+      const rows = [...document.querySelectorAll(".settle-list li")];
+      return rows.map((row) => ({
+        text: row.innerText,
+        receive: row.classList.contains("is-receive"),
+        pay: row.classList.contains("is-pay"),
+        color: getComputedStyle(row).color,
+      }));
+    });
+    assert.equal(settle[0].receive, true);
+    assert.equal(settle[0].color, "rgb(26, 79, 139)");
+    assert.equal(settle[1].pay, true);
+    assert.equal(settle[1].color, "rgb(157, 28, 28)");
+    await clickButton(page, "關閉");
+
+    await clickButton(page, "撤銷上一手");
+    await page.waitForFunction(() => document.body.innerText.includes("已撤銷上一手"));
+    text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("東 食糊 3番 · 南包自摸"), false);
+    await clickButton(page, "還原");
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 3番 · 南包自摸"));
+
+    await page.click('button[aria-label="改正 東 食糊 3番 · 南包自摸"]');
+    await page.waitForSelector(".sheet");
+    await clickSheetChoice(page, "幾多番", "4番");
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 4番 · 南包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$48"));
+
+    await recordGuangdongWin(page, { winner: "西", winBy: "出銃", discarder: "北", fan: "3" });
+    await page.waitForFunction(() => document.body.innerText.includes("西 食糊 3番 · 北出銃"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$16"));
+
+    await recordGuangdongWin(page, { winner: "東", winBy: "自摸", fan: "3" });
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
+
+    await page.click('button[aria-label="換人 南"]');
+    await page.waitForSelector('input[aria-label="新玩家名"]');
+    await page.type('input[aria-label="新玩家名"]', "阿明");
+    await page.evaluate(() => {
+      const form = document.querySelector(".rename-form");
+      const button = [...(form?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "換人");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("阿明"));
+    text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("南（南位已換出）") || text.includes("南"), true);
+    assert.equal(text.includes("東 食糊 4番 · 南包自摸"), true);
+
+    await page.click('button[aria-label="刪除 西 食糊 3番 · 北出銃"]');
+    await page.waitForSelector(".dialog");
+    await page.evaluate(() => {
+      const dialog = document.querySelector(".dialog");
+      const button = [...(dialog?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "刪除");
+      button?.click();
+    });
+    await page.waitForFunction(() => !document.body.innerText.includes("西 食糊 3番 · 北出銃"));
+    text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("東 食糊 4番 · 南包自摸"), true);
+    assert.equal(text.includes("東 自摸 3番"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("Guangdong caps still apply to 包自摸 and 10番封頂 keeps 9番", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await recordGuangdongWin(page, { winner: "東", winBy: "包自摸", discarder: "南", fan: "9" });
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 9番（封頂計 8番） · 南包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$192"));
+
+    await clickButton(page, "打幾大?");
+    await clickButton(page, "10番封頂");
+    await clickButton(page, "改並重計");
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 9番 · 南包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$288"));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("mainland recording still has no 包自摸 choice", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await clickButton(page, "記一筆");
+    await page.waitForSelector(".sheet");
+    const sheetText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(sheetText.includes("包自摸"), false);
+    assert.equal(sheetText.includes("自摸"), true);
+    assert.equal(sheetText.includes("出銃"), true);
   } finally {
     await browser.close();
     await server.close();
@@ -196,6 +388,10 @@ test("two phones share a hand and a stale write asks for refresh", { timeout: 90
     await recordSelfDraw(host, "東", "3");
     await host.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
     await guest.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("+$24"), { timeout: 8000 });
+    await recordGuangdongWin(host, { winner: "南", winBy: "包自摸", discarder: "西", fan: "3" });
+    await host.waitForFunction(() => document.body.innerText.includes("南 食糊 3番 · 西包自摸"));
+    await guest.waitForFunction(() => document.body.innerText.includes("南 食糊 3番 · 西包自摸"), { timeout: 8000 });
     await guest.waitForFunction(() => document.body.innerText.includes("+$24"), { timeout: 8000 });
 
     await host.evaluate(() => window.gwmjRoom.stop());

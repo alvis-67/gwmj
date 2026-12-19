@@ -24,14 +24,26 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(saved.version, 2);
   assert.equal(saved.state.hands[0].winBy, "self-draw");
 
+  const baoSaved = await updateRoom(pool, created.code, 2, {
+    ...saved.state,
+    hands: [
+      ...saved.state.hands,
+      { id: "h2", kind: "win", winnerId: 1, winBy: "bao-self-draw", discarderId: 0, declaredFan: 4 },
+    ],
+  });
+  assert.equal(baoSaved.version, 3);
+  assert.equal(baoSaved.state.hands[1].winBy, "bao-self-draw");
+  assert.equal(baoSaved.state.hands[1].discarderId, 0);
+
   await assert.rejects(
     updateRoom(pool, created.code, 1, { ...created.state, hands: [{ id: "h2", kind: "draw" }] }),
     (err) => err.code === "CONFLICT",
   );
   const current = await getRoom(pool, created.code);
-  assert.equal(current.version, 2);
-  assert.equal(current.state.hands.length, 1);
+  assert.equal(current.version, 3);
+  assert.equal(current.state.hands.length, 2);
   assert.equal(current.state.hands[0].id, "h1");
+  assert.equal(current.state.hands[1].winBy, "bao-self-draw");
   assert.equal(await getRoom(pool, "ZZZZZZ"), null);
   await assert.rejects(getRoom(pool, "OOOOOO"), (err) => err.code === "BAD_CODE");
   await assert.rejects(getRoom(pool, "42"), (err) => err.code === "BAD_CODE");
@@ -71,8 +83,8 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(kongSaved.state.hands[0].kind, "kong");
 
   const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
-  const pictured = await updateRoom(pool, created.code, 2, {
-    ...saved.state,
+  const pictured = await updateRoom(pool, created.code, 3, {
+    ...baoSaved.state,
     avatars: [avatar, null, null, null],
   });
   assert.equal(pictured.state.avatars[0], avatar);
