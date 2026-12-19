@@ -217,6 +217,227 @@ test("two phones share a hand and a stale write asks for refresh", { timeout: 90
   }
 });
 
+async function setPlayerPhoto(page, name) {
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("button")].some((button) => button.getAttribute("aria-label") === `影相 ${player}` || button.getAttribute("aria-label") === `重影 ${player}`);
+  }, {}, name);
+  await page.evaluate((player) => {
+    const button = [...document.querySelectorAll("button")].find((el) => {
+      const label = el.getAttribute("aria-label") || "";
+      return label === `影相 ${player}` || label === `重影 ${player}`;
+    });
+    button.click();
+  }, name);
+  await page.waitForFunction(() => {
+    return document.body.innerText.includes("影低") || document.body.innerText.includes("由相簿揀");
+  }, { timeout: 15000 });
+  const live = await page.evaluate(() => document.body.innerText.includes("影低"));
+  if (live) {
+    await clickButton(page, "影低");
+  } else {
+    await page.waitForSelector('input[data-avatar-file]', { visible: false });
+    await page.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#c0392b";
+      ctx.fillRect(0, 0, 48, 48);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      const file = new File([blob], "face.jpg", { type: "image/jpeg" });
+      const input = document.querySelector("input[data-avatar-file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("img")].some((img) => img.alt === `${player} 頭像`);
+  }, {}, name);
+}
+
+test("player photo appears on 即時賽果 and live balances follow a score", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await setPlayerPhoto(page, "東");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await page.waitForFunction(() => [...document.querySelectorAll("img")].some((img) => img.alt === "東 頭像"));
+    await clickButton(page, "即時賽果");
+    await page.waitForFunction(() => document.body.innerText.includes("即時賽果"));
+    const live = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".live-card")];
+      const grid = document.querySelector(".live-grid");
+      const box = grid.getBoundingClientRect();
+      return {
+        title: document.querySelector(".live-header h1")?.textContent,
+        cards: cards.length,
+        names: cards.map((card) => card.querySelector(".live-name")?.textContent),
+        photo: Boolean(document.querySelector('.live-card img[alt="東 頭像"]')),
+        placeholder: document.querySelectorAll(".live-card .avatar-face.is-placeholder").length,
+        width: box.width,
+        height: box.height,
+        viewWidth: window.innerWidth,
+        viewHeight: window.innerHeight,
+      };
+    });
+    assert.equal(live.title, "即時賽果");
+    assert.equal(live.cards, 4);
+    assert.deepEqual(live.names, ["東", "南", "西", "北"]);
+    assert.equal(live.photo, true);
+    assert.equal(live.placeholder, 3);
+    assert.equal(live.width >= live.viewWidth - 24, true);
+    assert.equal(live.height >= live.viewHeight * 0.55, true);
+    await clickButton(page, "返去計分");
+    await recordSelfDraw(page, "東", "3");
+    await clickButton(page, "即時賽果");
+    await page.waitForFunction(() => document.body.innerText.includes("+$24"));
+    const after = await page.evaluate(() => document.body.innerText);
+    assert.equal(after.includes("−$8"), true);
+    const colors = await page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".live-card")];
+      return cards.map((card) => ({
+        name: card.querySelector(".live-name")?.textContent,
+        receive: card.classList.contains("is-receive"),
+        pay: card.classList.contains("is-pay"),
+        color: getComputedStyle(card.querySelector(".live-balance")).color,
+      }));
+    });
+    assert.equal(colors[0].receive, true);
+    assert.equal(colors[0].color, "rgb(26, 79, 139)");
+    assert.equal(colors[1].pay, true);
+    assert.equal(colors[1].color, "rgb(157, 28, 28)");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("rename keeps a photo and 換人 does not give it to the new player", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await setPlayerPhoto(page, "東");
+    await page.click('button[aria-label="改名 東"]');
+    await page.waitForSelector('input[aria-label="玩家名 東"]');
+    await page.$eval('input[aria-label="玩家名 東"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="玩家名 東"]', "東仔");
+    await clickButton(page, "完成");
+    await page.waitForFunction(() => [...document.querySelectorAll("img")].some((img) => img.alt === "東仔 頭像"));
+    await page.click('button[aria-label="換人 東仔"]');
+    await page.waitForSelector('input[aria-label="新玩家名"]');
+    await page.type('input[aria-label="新玩家名"]', "阿明");
+    await clickButton(page, "換人");
+    await page.waitForFunction(() => document.body.innerText.includes("阿明"));
+    const after = await page.evaluate(() => ({
+      newPhoto: [...document.querySelectorAll("img")].some((img) => img.alt === "阿明 頭像"),
+      oldPhoto: [...document.querySelectorAll("img")].some((img) => img.alt === "東仔 頭像"),
+      placeholder: [...document.querySelectorAll("button")].some((button) => button.getAttribute("aria-label") === "影相 阿明"),
+    }));
+    assert.equal(after.newPhoto, false);
+    assert.equal(after.placeholder, true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("two phones share a player photo and a later hand on 即時賽果", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+    await host.goto(server.url, { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room="));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
+    await guest.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
+    await clickButton(host, "開始計分");
+    await host.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await guest.waitForFunction(() => document.body.innerText.includes("記一手"), { timeout: 8000 });
+    await setPlayerPhoto(host, "南");
+    await guest.waitForFunction(() => [...document.querySelectorAll("img")].some((img) => img.alt === "南 頭像"), { timeout: 12000 });
+    await clickButton(guest, "即時賽果");
+    await guest.waitForFunction(() => document.body.innerText.includes("即時賽果"));
+    await recordSelfDraw(host, "南", "3");
+    await guest.waitForFunction(() => document.body.innerText.includes("+$24"), { timeout: 8000 });
+    const guestLive = await guest.evaluate(() => ({
+      photo: Boolean(document.querySelector('.live-card img[alt="南 頭像"]')),
+      text: document.body.innerText,
+    }));
+    assert.equal(guestLive.photo, true);
+    assert.equal(guestLive.text.includes("−$8"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("mainland 即時賽果 shows the four current balances", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainland(page, "自摸", "西");
+    await clickButton(page, "即時賽果");
+    await page.waitForFunction(() => document.body.innerText.includes("即時賽果"));
+    const text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("西"), true);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(text.includes("−$10"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("two phones share a mainland kong", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);

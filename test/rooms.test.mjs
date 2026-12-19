@@ -70,6 +70,16 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(kongSaved.state.ruleId, "mainland");
   assert.equal(kongSaved.state.hands[0].kind, "kong");
 
+  const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
+  const pictured = await updateRoom(pool, created.code, 2, {
+    ...saved.state,
+    avatars: [avatar, null, null, null],
+  });
+  assert.equal(pictured.state.avatars[0], avatar);
+  const reloaded = await getRoom(pool, created.code);
+  assert.equal(reloaded.state.avatars[0], avatar);
+  assert.equal(reloaded.state.hands[0].id, "h1");
+
   await assert.rejects(
     pool.query(
       `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
