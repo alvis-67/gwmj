@@ -57,10 +57,18 @@ test("canonical game rejects broken hands and stakes", () => {
   })), null);
 });
 
-test("room codes are six unambiguous characters", () => {
+test("new room codes are four digits and old codes still parse", () => {
+  assert.equal(parseRoomCode("0042"), "0042");
+  assert.equal(parseRoomCode(" 0042 "), "0042");
+  assert.equal(parseRoomCode("https://gwmj-mu.vercel.app/?room=0042"), "0042");
   assert.equal(parseRoomCode("k7nq2m"), "K7NQ2M");
   assert.equal(parseRoomCode("https://gwmj-mu.vercel.app/?room=k7nq2m"), "K7NQ2M");
   assert.equal(parseRoomCode("OOOOOO"), "");
   assert.equal(parseRoomCode("ABC"), "");
-  assert.match(randomRoomCode(), /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  assert.equal(parseRoomCode("42"), "");
+  assert.equal(parseRoomCode("00420"), "");
+  assert.equal(parseRoomCode("12AB"), "");
+  for (let i = 0; i < 40; i += 1) {
+    assert.match(randomRoomCode(), /^[0-9]{4}$/);
+  }
 });

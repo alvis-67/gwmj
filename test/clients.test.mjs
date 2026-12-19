@@ -79,6 +79,7 @@ function bootClient(origin, search) {
   vm.runInContext(roomSource, sandbox);
   const client = sandbox.gwmjRoom;
   client.normalize = canonicalGame;
+  client.location = location;
   return client;
 }
 
@@ -153,6 +154,44 @@ test("two clients see the same hand and a stale write is rejected", async () => 
   assert.equal(missing.status, 404);
   const missingBody = await missing.json();
   assert.deepEqual(missingBody, { error: "not-found" });
+
+  const padded = await fetch(server.url + "/api/rooms", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ state: blankGame({ started: true }) }),
+  });
+  assert.equal(padded.status, 201);
+  const paddedRoom = await padded.json();
+  assert.match(paddedRoom.code, /^[0-9]{4}$/);
+
+  const existingPad = await pool.query(`select code from rooms where code = $1`, ["0042"]);
+  if (!existingPad.rows[0]) {
+    await pool.query(
+      `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+      ["0042", JSON.stringify(blankGame({ started: true }))],
+    );
+  }
+  const joiner = bootClient(server.url, "");
+  clients.push(joiner);
+  await joiner.prepare();
+  await joiner.join("0042");
+  assert.match(joiner.location.href, /room=0042/);
+
+  await pool.query(
+    `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+    ["K7NQ2M", JSON.stringify(blankGame({ started: true }))],
+  );
+  const legacyJoiner = bootClient(server.url, "");
+  clients.push(legacyJoiner);
+  await legacyJoiner.prepare();
+  await legacyJoiner.join("k7nq2m");
+  assert.match(legacyJoiner.location.href, /room=K7NQ2M/);
+
+  const bad = bootClient(server.url, "");
+  clients.push(bad);
+  await bad.prepare();
+  await bad.join("42");
+  assert.equal(bad.status, "房號唔啱。");
 
   } finally {
     for (const client of clients) client.stop();
