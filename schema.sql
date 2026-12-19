@@ -23,6 +23,6 @@ create table if not exists rooms (
   updated_at timestamptz not null default now(),
   constraint rooms_version_positive check (version >= 1),
   constraint rooms_code_format check (
-    code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$'
+    code ~ '^([0-9]{4}|[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6})$'
   )
 );

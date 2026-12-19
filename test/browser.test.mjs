@@ -47,8 +47,17 @@ test("local mode still scores when sync is unavailable", async () => {
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("同步未開通"));
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("打幾大?"), true);
+    assert.equal(setupText.includes("台面"), false);
+    for (const stake of ["10番 1024", "10番 512", "10番 256", "10番 128"]) {
+      assert.equal(setupText.includes(stake), true, stake);
+    }
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    const gameText = await page.evaluate(() => document.body.innerText);
+    assert.equal(gameText.includes("打幾大?"), true);
+    assert.equal(gameText.includes("台面"), false);
     await recordSelfDraw(page, "東", "3");
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
     await page.waitForFunction(() => document.body.innerText.includes("+$24"));
@@ -83,12 +92,18 @@ test("two phones share a hand and a stale write asks for refresh", { timeout: 90
     await clickButton(host, "開共享房");
     await host.waitForFunction(() => location.search.includes("room="));
     const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
-    assert.match(code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+    assert.match(code, /^[0-9]{4}$/);
+    await host.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
+    await host.waitForFunction(() => document.body.innerText.includes("入呢個四位數字房號"));
     await host.waitForFunction(() => window.gwmjRoom.version === 1);
     await new Promise((resolve) => setTimeout(resolve, 2500));
     assert.equal(await host.evaluate(() => window.gwmjRoom.version), 1);
 
-    await guest.goto(server.url + "/?room=" + code, { waitUntil: "domcontentloaded" });
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
     await guest.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
     await guest.waitForFunction(() => window.gwmjRoom.version === 1);
 

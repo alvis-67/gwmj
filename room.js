@@ -42,7 +42,8 @@
     var embedded = text.match(/(?:^|[?&#])room=([A-Za-z0-9]+)/i);
     if (embedded) text = embedded[1];
     text = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
-    return /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(text) ? text : "";
+    if (/^[0-9]{4}$/.test(text) || /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/.test(text)) return text;
+    return "";
   }
 
   function roomParam() {

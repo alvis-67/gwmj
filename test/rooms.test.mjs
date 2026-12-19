@@ -8,7 +8,7 @@ import { blankGame, mockResponse, openDatabase } from "./support.mjs";
 test("schema accepts a room and rejects a stale write", async () => {
   const pool = openDatabase();
   const created = await createRoom(pool, blankGame({ started: true }));
-  assert.match(created.code, /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+  assert.match(created.code, /^[0-9]{4}$/);
   assert.equal(created.version, 1);
 
   const hand = {
@@ -34,6 +34,84 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(current.state.hands[0].id, "h1");
   assert.equal(await getRoom(pool, "ZZZZZZ"), null);
   await assert.rejects(getRoom(pool, "OOOOOO"), (err) => err.code === "BAD_CODE");
+  await assert.rejects(getRoom(pool, "42"), (err) => err.code === "BAD_CODE");
+
+  const legacyState = blankGame({ started: true });
+  await pool.query(
+    `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+    ["K7NQ2M", JSON.stringify(legacyState)],
+  );
+  const legacy = await getRoom(pool, "k7nq2m");
+  assert.equal(legacy.code, "K7NQ2M");
+  assert.equal(legacy.state.started, true);
+
+  if (created.code !== "0042") {
+    await pool.query(
+      `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+      ["0042", JSON.stringify(legacyState)],
+    );
+  }
+  const padded = await getRoom(pool, "0042");
+  assert.equal(padded.code, "0042");
+
+  await assert.rejects(
+    pool.query(
+      `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+      ["12", JSON.stringify(legacyState)],
+    ),
+  );
+  await pool.end();
+});
+
+test("migration accepts four-digit codes and keeps six-character rooms", async () => {
+  const { DataType, newDb } = await import("pg-mem");
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const db = newDb();
+  db.public.registerOperator({
+    operator: "~",
+    left: DataType.text,
+    right: DataType.text,
+    returns: DataType.bool,
+    implementation: (value, pattern) => new RegExp(pattern).test(String(value)),
+  });
+  db.public.none(`
+    create table rooms (
+      code text primary key,
+      version bigint not null default 1,
+      state jsonb not null,
+      created_at timestamptz not null default now(),
+      updated_at timestamptz not null default now(),
+      constraint rooms_version_positive check (version >= 1),
+      constraint rooms_code_format check (
+        code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$'
+      )
+    );
+  `);
+  const adapter = db.adapters.createPg();
+  const pool = new adapter.Pool();
+  const state = JSON.stringify(blankGame({ started: true }));
+  await pool.query(
+    `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+    ["K7NQ2M", state],
+  );
+  await assert.rejects(
+    pool.query(
+      `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+      ["0042", state],
+    ),
+  );
+  db.public.none(fs.readFileSync(path.join(root, "migrate-room-code.sql"), "utf8"));
+  const legacy = await getRoom(pool, "K7NQ2M");
+  assert.equal(legacy.code, "K7NQ2M");
+  await pool.query(
+    `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
+    ["0042", state],
+  );
+  const padded = await getRoom(pool, "0042");
+  assert.equal(padded.code, "0042");
   await pool.end();
 });
 

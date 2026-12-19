@@ -6,6 +6,6 @@
 
 ## 共享房
 
-1. 喺新嘅 Neon 專案用 **direct** connection（網址唔包含 `-pooler`）行 [`schema.sql`](schema.sql)。唔好對住其他資料庫行。
+1. 喺新嘅 Neon 專案用 **direct** connection（網址唔包含 `-pooler`）行 [`schema.sql`](schema.sql)。唔好對住其他資料庫行。已經有 `rooms` 表嘅資料庫，改房號格式要另外行 [`migrate-room-code.sql`](migrate-room-code.sql)，四位數字同舊六位房號都可以留低。新開嘅房號係四位數字，包括前面嘅 0。
 2. Vercel 環境變數 `DATABASE_URL` 用 Neon **pooled** connection string（網址包含 `-pooler`）。瀏覽器唔會見到呢條字串。
 3. 部署之後，開場撳「開共享房」，或者入房號。連結係 `/?room=房號`。
