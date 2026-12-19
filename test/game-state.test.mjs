@@ -49,6 +49,49 @@ test("canonical game rejects broken hands and stakes", () => {
   assert.equal(canonicalGame(game({ cap: 9 })), null);
   assert.equal(canonicalGame(game({ stakeId: "64" })), null);
   assert.equal(canonicalGame(game({ players: ["東", "南", "西"] })), null);
+  assert.equal(canonicalGame({
+    version: 1,
+    players: ["東", "南", "西", "北"],
+    cap: 8,
+    stakeId: "256",
+    started: true,
+    hands: [],
+  }).ruleId, "guangdong");
+});
+
+test("canonical mainland game keeps wins and kongs, and rejects fan hands", () => {
+  const state = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [
+      { id: "k1", kind: "kong", kongBy: "exposed", playerId: 1, discarderId: 0 },
+      { id: "h1", kind: "win", winnerId: 2, winBy: "self-draw", discarderId: null },
+    ],
+    substitutions: [{ id: "s1", at: 1, seat: 3, left: "北" }],
+  });
+  assert.equal(state.ruleId, "mainland");
+  assert.equal(state.hands[0].kongBy, "exposed");
+  assert.equal(state.hands[1].winBy, "self-draw");
+  assert.equal(state.substitutions[0].at, 1);
+  assert.equal(canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "256",
+    started: true,
+    hands: [],
+  }), null);
+  assert.equal(canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 3 }],
+  }).hands[0].declaredFan, undefined);
   assert.equal(canonicalGame(game({
     hands: [
       { id: "same", kind: "draw" },

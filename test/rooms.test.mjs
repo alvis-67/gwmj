@@ -54,6 +54,22 @@ test("schema accepts a room and rejects a stale write", async () => {
   const padded = await getRoom(pool, "0042");
   assert.equal(padded.code, "0042");
 
+  const mainland = await createRoom(pool, {
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [],
+    substitutions: [],
+  });
+  const kongSaved = await updateRoom(pool, mainland.code, 1, {
+    ...mainland.state,
+    hands: [{ id: "k1", kind: "kong", kongBy: "added", playerId: 0, discarderId: null }],
+  });
+  assert.equal(kongSaved.state.ruleId, "mainland");
+  assert.equal(kongSaved.state.hands[0].kind, "kong");
+
   await assert.rejects(
     pool.query(
       `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,
