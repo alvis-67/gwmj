@@ -100,6 +100,34 @@ test("canonical mainland game keeps wins and kongs, and rejects fan hands", () =
   })), null);
 });
 
+const SAMPLE_AVATAR = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
+
+test("old games without avatars still canonicalise, and photos stay with the seat", () => {
+  const plain = canonicalGame(game());
+  assert.equal(plain.avatars, undefined);
+  const withPhoto = canonicalGame(game({
+    avatars: [SAMPLE_AVATAR, "not-a-photo", null, SAMPLE_AVATAR],
+    substitutions: [{ id: "s1", at: 0, seat: 1, left: "南", leftAvatar: SAMPLE_AVATAR }],
+  }));
+  assert.equal(withPhoto.avatars[0], SAMPLE_AVATAR);
+  assert.equal(withPhoto.avatars[1], null);
+  assert.equal(withPhoto.avatars[3], SAMPLE_AVATAR);
+  assert.equal(withPhoto.substitutions[0].leftAvatar, SAMPLE_AVATAR);
+  assert.deepEqual(canonicalGame(withPhoto), withPhoto);
+  const mainland = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [],
+    substitutions: [],
+    avatars: [null, SAMPLE_AVATAR, null, null],
+  });
+  assert.equal(mainland.ruleId, "mainland");
+  assert.equal(mainland.avatars[1], SAMPLE_AVATAR);
+});
+
 test("new room codes are four digits and old codes still parse", () => {
   assert.equal(parseRoomCode("0042"), "0042");
   assert.equal(parseRoomCode(" 0042 "), "0042");

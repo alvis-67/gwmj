@@ -1,6 +1,8 @@
 -- Shared rooms for the Guangdong and Mainland mahjong scorekeeper.
 -- One row is one game. `state` is the same document the phone stores at
--- gd-mahjong:v1 (players, stake, hands, substitutions, and ruleId).
+-- gd-mahjong:v1 (players, stake, hands, substitutions, ruleId, and optional
+-- compressed player avatars). Avatars stay inside this jsonb document, so
+-- existing databases do not need a new column.
 -- Old documents without ruleId are Guangdong. Balances are
 -- derived from that document on each phone, so they are not stored again.
 -- `version` is the optimistic lock: a write only lands when it names the
