@@ -1,1 +1,11 @@
 # gwmj
+
+廣東牌計分。預設只存在呢部手機。
+
+如果 Vercel 設咗 `DATABASE_URL`，就可以開共享房：一個人開房，另外三位入同一個房號，四人各自部手機都會見到同一場紀錄。未設 `DATABASE_URL` 時，單機計分照用，畫面會話同步未開通。
+
+## 共享房
+
+1. 喺新嘅 Neon 專案用 **direct** connection（網址唔包含 `-pooler`）行 [`schema.sql`](schema.sql)。唔好對住其他資料庫行。
+2. Vercel 環境變數 `DATABASE_URL` 用 Neon **pooled** connection string（網址包含 `-pooler`）。瀏覽器唔會見到呢條字串。
+3. 部署之後，開場撳「開共享房」，或者入房號。連結係 `/?room=房號`。

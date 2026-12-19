@@ -1,0 +1,28 @@
+-- Shared rooms for the Guangdong mahjong scorekeeper.
+-- One row is one game. `state` is the same document the phone stores at
+-- gd-mahjong:v1 (players, stake, cap, hands, substitutions). Balances are
+-- derived from that document on each phone, so they are not stored again.
+-- `version` is the optimistic lock: a write only lands when it names the
+-- version it read.
+--
+-- Apply this once with a direct Neon connection (the host must not contain
+-- "-pooler"). Do not point this file at any other database.
+--
+--   psql "$DIRECT_DATABASE_URL" -f schema.sql
+--
+-- The Vercel project then needs DATABASE_URL set to the pooled Neon
+-- connection string (hostname contains "-pooler"). The browser never
+-- receives that value. If DATABASE_URL is unset, the API reports sync as
+-- unavailable and the phone keeps scoring on its own.
+
+create table if not exists rooms (
+  code text primary key,
+  version bigint not null default 1,
+  state jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint rooms_version_positive check (version >= 1),
+  constraint rooms_code_format check (
+    code ~ '^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$'
+  )
+);

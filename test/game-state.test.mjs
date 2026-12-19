@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { canonicalGame } from "../lib/game-state.mjs";
+import { parseRoomCode, randomRoomCode } from "../lib/room-code.mjs";
+
+function game(overrides = {}) {
+  return {
+    version: 1,
+    ruleId: "guangdong",
+    players: ["東", "南", "西", "北"],
+    cap: 8,
+    stakeId: "256",
+    started: true,
+    hands: [],
+    substitutions: [],
+    ...overrides,
+  };
+}
+
+test("canonical game keeps a discard, a self-draw, a draw, and a substitution", () => {
+  const state = canonicalGame(game({
+    cap: 10,
+    stakeId: "五一",
+    players: [" 東 ", "南", "西", "北"],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 1, winBy: "discard", discarderId: 0, declaredFan: 4 },
+      { id: "h2", kind: "draw" },
+      { id: "h3", kind: "win", winnerId: 2, winBy: "self-draw", discarderId: null, declaredFan: 10 },
+    ],
+    substitutions: [{ id: "s1", at: 2, seat: 3, left: " 北 " }],
+  }));
+  assert.equal(state.stakeId, "256");
+  assert.equal(state.players[0], "東");
+  assert.equal(state.hands[2].declaredFan, 10);
+  assert.equal(state.substitutions[0].left, "北");
+  assert.deepEqual(canonicalGame(state), state);
+});
+
+test("canonical game rejects broken hands and stakes", () => {
+  assert.equal(canonicalGame(game({
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "discard", discarderId: 0, declaredFan: 3 }],
+  })), null);
+  assert.equal(canonicalGame(game({
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: 1, declaredFan: 3 }],
+  })), null);
+  assert.equal(canonicalGame(game({
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 2 }],
+  })), null);
+  assert.equal(canonicalGame(game({ cap: 9 })), null);
+  assert.equal(canonicalGame(game({ stakeId: "64" })), null);
+  assert.equal(canonicalGame(game({ players: ["東", "南", "西"] })), null);
+  assert.equal(canonicalGame(game({
+    hands: [
+      { id: "same", kind: "draw" },
+      { id: "same", kind: "draw" },
+    ],
+  })), null);
+});
+
+test("room codes are six unambiguous characters", () => {
+  assert.equal(parseRoomCode("k7nq2m"), "K7NQ2M");
+  assert.equal(parseRoomCode("https://gwmj-mu.vercel.app/?room=k7nq2m"), "K7NQ2M");
+  assert.equal(parseRoomCode("OOOOOO"), "");
+  assert.equal(parseRoomCode("ABC"), "");
+  assert.match(randomRoomCode(), /^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/);
+});
