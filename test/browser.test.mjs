@@ -438,6 +438,82 @@ test("mainland 即時賽果 shows the four current balances", async () => {
   }
 });
 
+test("setup screens omit the old helper sentences and keep the controls", async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.waitForSelector('input[aria-label="房號"]');
+
+    const removed = [
+      "3番：出銃",
+      "出銃：出銃者一人畀",
+      "最低三番先計",
+      "莊家同閒家一樣，唔加倍",
+      "開個四位數字房號",
+      "唔使開戶口",
+      "自摸每位 $10，出銃 $20",
+      "自摸每位 $20，出銃 $40",
+    ];
+    const keptGuangdong = ["玩家", "玩法", "封頂", "打幾大?", "影相", "入房", "開共享房", "開始計分", "打出 9番或 10番都當 8番計。"];
+
+    let setupText = await page.evaluate(() => document.body.innerText);
+    for (const sentence of removed) {
+      assert.equal(setupText.includes(sentence), false, sentence);
+    }
+    for (const label of keptGuangdong) {
+      assert.equal(setupText.includes(label), true, label);
+    }
+
+    for (const stake of ["10番 1024", "10番 512", "10番 256", "10番 128"]) {
+      await clickButton(page, stake);
+      setupText = await page.evaluate(() => document.body.innerText);
+      assert.equal(setupText.includes("3番：出銃"), false, stake);
+      assert.equal(setupText.includes("自摸每位"), false, stake);
+    }
+
+    await clickButton(page, "10番封頂");
+    setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("9番同 10番各自計。"), true);
+    assert.equal(setupText.includes("打出 9番或 10番都當 8番計。"), false);
+
+    await clickButton(page, "大陸牌");
+    await page.waitForFunction(() => document.body.innerText.includes("大陸牌計分"));
+    setupText = await page.evaluate(() => document.body.innerText);
+    for (const sentence of removed) {
+      assert.equal(setupText.includes(sentence), false, `mainland ${sentence}`);
+    }
+    assert.equal(setupText.includes("槓即刻入帳"), false);
+    assert.equal(setupText.includes("打幾大?"), true);
+    assert.equal(setupText.includes("10/20"), true);
+    assert.equal(setupText.includes("20/40"), true);
+    assert.equal(setupText.includes("封頂"), false);
+    await clickButton(page, "20/40");
+    setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("自摸每位"), false);
+    assert.equal(setupText.includes("明槓"), false);
+
+    await page.click('input[aria-label="房號"]');
+    await page.type('input[aria-label="房號"]', "12");
+    await clickButton(page, "入房");
+    await page.waitForFunction(() => document.body.innerText.includes("房號唔啱"));
+    setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("開共享房"), true);
+    assert.equal(setupText.includes("開始計分"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
 test("two phones share a mainland kong", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);
