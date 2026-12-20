@@ -8,7 +8,7 @@ import {
   playerIdAtHand,
   suggestFreeId,
 } from "../lib/player-id.mjs";
-import { claimPlayerId, listPlayerIds, recordsView, saveGameSummary } from "../lib/records.mjs";
+import { claimPlayerId, listPlayerIds, recordsView, saveGameSummary, updatePlayerProfile } from "../lib/records.mjs";
 import { aggregateRecords, currentGameStats, finishedGameSummary } from "../lib/stats.mjs";
 import { openDatabase } from "./support.mjs";
 
@@ -101,11 +101,14 @@ test("current-game stats count declared 8番 and 10番, ignore draws, and count 
   const ming = stats.players.find((row) => row.id === "MING");
   const sai = stats.players.find((row) => row.id === "SAI");
   assert.equal(alvis.wins, 2);
-  assert.equal(alvis.fan8, 1);
-  assert.equal(alvis.fan10, 1);
+  assert.equal(alvis.fan8, 2);
+  assert.equal(alvis.fan10, 0);
   assert.equal(ming.wins, 1);
-  assert.equal(ming.fan8, 0);
+  assert.equal(ming.fan8, 1);
   assert.equal(ming.fan10, 0);
+  const uncapped = currentGameStats(canonicalGame({ ...state, cap: 10 }));
+  assert.equal(uncapped.players.find((row) => row.id === "ALVIS").fan10, 1);
+  assert.equal(uncapped.players.find((row) => row.id === "MING").fan8, 0);
   assert.equal(sai.wins, 1);
 });
 
@@ -146,11 +149,26 @@ test("starting a new game keeps the finished-game summary for month and year sta
     roomCode: "6203",
   });
   assert.equal(summary.roomCode, "6203");
-  assert.equal(summary.players.find((row) => row.id === "ALVIS").fan10, 1);
+  assert.equal(summary.players.find((row) => row.id === "ALVIS").fan8, 1);
+  assert.equal(summary.players.find((row) => row.id === "ALVIS").fan10, 0);
+  assert.equal(summary.hands[0].winner, "東");
+  assert.equal(summary.hands[0].winBy, "self-draw");
   await saveGameSummary(pool, { summary });
-  await claimPlayerId(pool, "ALVIS");
-  const again = await claimPlayerId(pool, "alvis");
+  await claimPlayerId(pool, { id: "ALVIS", pin: "1234", nickname: "東仔" });
+  const again = await claimPlayerId(pool, { id: "alvis", pin: "1234" });
   assert.equal(again.existing, true);
+  assert.equal(again.profile.nickname, "東仔");
+  await assert.rejects(
+    claimPlayerId(pool, { id: "ALVIS", pin: "0000" }),
+    (err) => err.code === "PIN",
+  );
+  await updatePlayerProfile(pool, {
+    id: "ALVIS",
+    token: again.token,
+    nickname: "東仔",
+    avatar: null,
+    payme: "https://payme.hsbc/alvis",
+  });
   const ids = await listPlayerIds(pool);
   assert.deepEqual(ids, ["ALVIS"]);
   const view = await recordsView(pool);
@@ -159,6 +177,10 @@ test("starting a new game keeps the finished-game summary for month and year sta
   assert.equal(view.months[0].players[0].id, "ALVIS");
   assert.equal(view.months[0].players[0].wins, 1);
   const grouped = aggregateRecords([summary], "month");
-  assert.equal(grouped[0].players[0].fan10, 1);
+  assert.equal(grouped[0].players[0].fan8, 1);
+  const stored = await pool.query(`select pin_hash, pin_salt, payme from player_ids where id = $1`, ["ALVIS"]);
+  assert.equal(stored.rows[0].payme, "https://payme.hsbc/alvis");
+  assert.equal(String(stored.rows[0].pin_hash).includes("1234"), false);
+  assert.equal(view.summaries[0].hands[0].winner, "東");
   await pool.end();
 });

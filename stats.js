@@ -131,8 +131,9 @@
       winRow.nickname = nickname || winRow.nickname;
       winRow.wins += 1;
       if (guangdong && Number.isInteger(hand.declaredFan)) {
-        if (hand.declaredFan === 8) winRow.fan8 += 1;
-        if (hand.declaredFan === 10) winRow.fan10 += 1;
+        var counted = Math.min(hand.declaredFan, game && game.cap === 10 ? 10 : 8);
+        if (counted === 8) winRow.fan8 += 1;
+        if (counted === 10) winRow.fan10 += 1;
       }
       rows[winKey] = winRow;
     }
@@ -155,6 +156,32 @@
       finishedAt: finishedAt,
       roomCode: extras.roomCode || null,
       ruleId: stats.ruleId,
+      cap: game && game.cap === 10 ? 10 : game && game.cap === 8 ? 8 : null,
+      hands: ((game && game.hands) || []).map(function (hand, index) {
+        var record = { id: hand.id, kind: hand.kind, index: index };
+        if (hand.kind === "win") {
+          record.winner = nicknameAtHand(game, hand.winnerId, index);
+          record.winnerPlayerId = playerIdAtHand(game, hand.winnerId, index);
+          record.winBy = hand.winBy;
+          if (hand.discarderId != null) {
+            record.discarder = nicknameAtHand(game, hand.discarderId, index);
+            record.discarderPlayerId = playerIdAtHand(game, hand.discarderId, index);
+          }
+          if (Number.isInteger(hand.declaredFan)) {
+            record.declaredFan = hand.declaredFan;
+            record.countedFan = Math.min(hand.declaredFan, game && game.cap === 10 ? 10 : 8);
+          }
+        } else if (hand.kind === "kong") {
+          record.player = nicknameAtHand(game, hand.playerId, index);
+          record.playerPlayerId = playerIdAtHand(game, hand.playerId, index);
+          record.kongBy = hand.kongBy;
+          if (hand.discarderId != null) {
+            record.discarder = nicknameAtHand(game, hand.discarderId, index);
+            record.discarderPlayerId = playerIdAtHand(game, hand.discarderId, index);
+          }
+        }
+        return record;
+      }),
       players: stats.players.map(function (row) {
         return {
           id: row.id,
@@ -276,6 +303,21 @@
     });
   }
 
+  function loadPlayerRecords(playerId) {
+    var id = canonicalPlayerId(playerId);
+    return loadRecords().then(function (view) {
+      if (!id) return view;
+      var summaries = (view.summaries || []).filter(function (summary) {
+        return (summary.players || []).some(function (player) { return canonicalPlayerId(player.id) === id; });
+      });
+      return {
+        summaries: summaries,
+        months: aggregateRecords(summaries, "month"),
+        years: aggregateRecords(summaries, "year"),
+      };
+    });
+  }
+
   function loadRecords() {
     var local = readLocalRecords();
     return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
@@ -325,5 +367,6 @@
     readLocalRecords: readLocalRecords,
     saveFinishedGame: saveFinishedGame,
     loadRecords: loadRecords,
+    loadPlayerRecords: loadPlayerRecords,
   };
 })();

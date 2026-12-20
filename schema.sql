@@ -35,6 +35,13 @@ create table if not exists rooms (
 create table if not exists player_ids (
   id text primary key,
   registered_at timestamptz not null default now(),
+  nickname text,
+  avatar text,
+  payme text,
+  pin_salt text,
+  pin_hash text,
+  token_hash text,
+  updated_at timestamptz,
   constraint player_ids_format check (id ~ '^[A-Z0-9_]{1,16}$')
 );
 

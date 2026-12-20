@@ -1,6 +1,8 @@
 (function () {
   var ID_MAX = 16;
   var REGISTRY_KEY = "gd-mahjong:player-ids";
+  var PROFILE_KEY = "gd-mahjong:player-profiles";
+  var TOKEN_KEY = "gd-mahjong:player-tokens";
   var ID_PATTERN = /^[A-Z0-9_]{1,16}$/;
 
   function canonicalPlayerId(value) {
@@ -9,6 +11,11 @@
     if (!trimmed || trimmed.length > ID_MAX) return null;
     if (!ID_PATTERN.test(trimmed)) return null;
     return trimmed;
+  }
+
+  function canonicalPin(value) {
+    var text = String(value == null ? "" : value).trim();
+    return /^\d{4}$/.test(text) ? text : null;
   }
 
   function canonicalPlayerIds(input) {
@@ -28,29 +35,33 @@
     return locked;
   }
 
-  function readRegistry() {
+  function readJson(key, fallback) {
     try {
-      var raw = localStorage.getItem(REGISTRY_KEY);
-      var parsed = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(parsed)) return [];
-      var ids = [];
-      var seen = {};
-      for (var i = 0; i < parsed.length; i += 1) {
-        var id = canonicalPlayerId(parsed[i]);
-        if (!id || seen[id]) continue;
-        seen[id] = true;
-        ids.push(id);
-      }
-      return ids;
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
     } catch (err) {
-      return [];
+      return fallback;
     }
   }
 
-  function writeRegistry(ids) {
+  function writeJson(key, value) {
     try {
-      localStorage.setItem(REGISTRY_KEY, JSON.stringify(ids));
+      localStorage.setItem(key, JSON.stringify(value));
     } catch (err) {}
+  }
+
+  function readRegistry() {
+    var parsed = readJson(REGISTRY_KEY, []);
+    if (!Array.isArray(parsed)) return [];
+    var ids = [];
+    var seen = {};
+    for (var i = 0; i < parsed.length; i += 1) {
+      var id = canonicalPlayerId(parsed[i]);
+      if (!id || seen[id]) continue;
+      seen[id] = true;
+      ids.push(id);
+    }
+    return ids;
   }
 
   function rememberId(id) {
@@ -59,8 +70,68 @@
     var next = readRegistry();
     if (next.indexOf(canon) === -1) next.push(canon);
     next.sort();
-    writeRegistry(next);
+    writeJson(REGISTRY_KEY, next);
     return next;
+  }
+
+  function readProfiles() {
+    var parsed = readJson(PROFILE_KEY, {});
+    return parsed && typeof parsed === "object" ? parsed : {};
+  }
+
+  function readTokens() {
+    var parsed = readJson(TOKEN_KEY, {});
+    return parsed && typeof parsed === "object" ? parsed : {};
+  }
+
+  function rememberToken(id, token) {
+    if (!id || !token) return;
+    var tokens = readTokens();
+    tokens[id] = token;
+    writeJson(TOKEN_KEY, tokens);
+  }
+
+  function localToken(id) {
+    return readTokens()[id] || null;
+  }
+
+  function hashPinLocal(pin, salt) {
+    var text = salt + ":" + pin;
+    var hash = 2166136261;
+    for (var i = 0; i < text.length; i += 1) {
+      hash ^= text.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(16);
+  }
+
+  function saveLocalProfile(id, profile, pin) {
+    var profiles = readProfiles();
+    var current = profiles[id] || {};
+    var salt = current.pinSalt || Math.random().toString(16).slice(2);
+    profiles[id] = {
+      nickname: profile && profile.nickname != null ? profile.nickname : current.nickname || "",
+      avatar: profile && Object.prototype.hasOwnProperty.call(profile, "avatar") ? profile.avatar : current.avatar || null,
+      payme: profile && Object.prototype.hasOwnProperty.call(profile, "payme") ? profile.payme : current.payme || null,
+      pinSalt: salt,
+      pinHash: pin ? hashPinLocal(pin, salt) : current.pinHash || null,
+    };
+    writeJson(PROFILE_KEY, profiles);
+    rememberId(id);
+    return profiles[id];
+  }
+
+  function localProfile(id) {
+    var row = readProfiles()[id];
+    if (!row) return null;
+    return { id: id, nickname: row.nickname || "", avatar: row.avatar || null, payme: row.payme || null };
+  }
+
+  function localPinOk(id, pin) {
+    var row = readProfiles()[id];
+    var canon = canonicalPin(pin);
+    if (!row || !row.pinHash || !canon) return false;
+    return hashPinLocal(canon, row.pinSalt) === row.pinHash;
   }
 
   function idsInGame(game) {
@@ -144,10 +215,18 @@
     });
   }
 
+  function syncAvailable() {
+    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
+      return Boolean(probe.res && probe.res.ok && probe.body && probe.body.available);
+    }).catch(function () {
+      return false;
+    });
+  }
+
   function loadRegistry() {
     var local = readRegistry();
-    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
-      if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) return local;
+    return syncAvailable().then(function (available) {
+      if (!available) return local;
       return fetchJson("/api/players").then(function (response) {
         if (!response.res.ok || !Array.isArray(response.body.ids)) return local;
         var merged = local.slice();
@@ -156,7 +235,7 @@
           if (id && merged.indexOf(id) === -1) merged.push(id);
         }
         merged.sort();
-        writeRegistry(merged);
+        writeJson(REGISTRY_KEY, merged);
         return merged;
       });
     }).catch(function () {
@@ -164,25 +243,84 @@
     });
   }
 
-  function claimId(id) {
+  function lookupId(id) {
     var canon = canonicalPlayerId(id);
+    if (!canon) return Promise.resolve({ exists: false });
+    return syncAvailable().then(function (available) {
+      if (!available) return { id: canon, exists: Boolean(readProfiles()[canon] || readRegistry().indexOf(canon) !== -1) };
+      return fetchJson("/api/players?id=" + encodeURIComponent(canon)).then(function (response) {
+        if (!response.res.ok) return { id: canon, exists: readRegistry().indexOf(canon) !== -1 };
+        return response.body;
+      });
+    });
+  }
+
+  function claimId(id, pin, profile) {
+    var canon = canonicalPlayerId(id);
+    var canonPin = canonicalPin(pin);
     if (!canon) return Promise.resolve({ ok: false, error: "ID 只可以用英文字母、數字同底線，最多 16 個字。" });
-    rememberId(canon);
-    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
-      if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) {
-        return { ok: true, id: canon, existing: readRegistry().indexOf(canon) !== -1 };
+    if (!canonPin) return Promise.resolve({ ok: false, error: "請輸入 4 位數字 PIN。" });
+    return syncAvailable().then(function (available) {
+      if (!available) {
+        var exists = Boolean(readProfiles()[canon]);
+        if (exists && !localPinOk(canon, canonPin)) return { ok: false, error: "PIN 唔啱，未能載入呢個 ID。" };
+        var saved = saveLocalProfile(canon, profile || localProfile(canon) || {}, exists ? null : canonPin);
+        var token = localToken(canon) || ("local-" + Math.random().toString(16).slice(2));
+        rememberToken(canon, token);
+        return { ok: true, id: canon, existing: exists, token: token, profile: localProfile(canon) || saved };
       }
       return fetchJson("/api/players", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ id: canon }),
+        body: JSON.stringify({
+          id: canon,
+          pin: canonPin,
+          nickname: profile && profile.nickname,
+          avatar: profile && profile.avatar,
+          payme: profile && profile.payme,
+        }),
       }).then(function (response) {
+        if (response.res.status === 401) return { ok: false, error: "PIN 唔啱，未能載入呢個 ID。" };
         if (!response.res.ok) return { ok: false, error: "而家鎖唔到呢個 ID，請再試。" };
         rememberId(canon);
-        return { ok: true, id: canon, existing: Boolean(response.body.existing) };
+        rememberToken(canon, response.body.token);
+        saveLocalProfile(canon, response.body.profile || {}, null);
+        return {
+          ok: true,
+          id: canon,
+          existing: Boolean(response.body.existing),
+          token: response.body.token,
+          profile: response.body.profile || null,
+          records: response.body.records || null,
+        };
       });
     }).catch(function () {
-      return { ok: true, id: canon, existing: true };
+      return { ok: false, error: "而家鎖唔到呢個 ID，請再試。" };
+    });
+  }
+
+  function updateProfile(id, profile) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return Promise.resolve(null);
+    saveLocalProfile(canon, profile || {}, null);
+    return syncAvailable().then(function (available) {
+      if (!available) return localProfile(canon);
+      return fetchJson("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          id: canon,
+          token: localToken(canon),
+          nickname: profile && profile.nickname,
+          avatar: profile && Object.prototype.hasOwnProperty.call(profile, "avatar") ? profile.avatar : undefined,
+          payme: profile && Object.prototype.hasOwnProperty.call(profile, "payme") ? profile.payme : undefined,
+        }),
+      }).then(function (response) {
+        return response.res.ok ? response.body : localProfile(canon);
+      });
+    }).catch(function () {
+      return localProfile(canon);
     });
   }
 
@@ -190,6 +328,7 @@
   root.gwmjPlayerIds = {
     REGISTRY_KEY: REGISTRY_KEY,
     canonicalPlayerId: canonicalPlayerId,
+    canonicalPin: canonicalPin,
     canonicalPlayerIds: canonicalPlayerIds,
     canonicalIdLocked: canonicalIdLocked,
     readRegistry: readRegistry,
@@ -200,6 +339,9 @@
     confirmLockMessage: confirmLockMessage,
     suggestFreeId: suggestFreeId,
     loadRegistry: loadRegistry,
+    lookupId: lookupId,
     claimId: claimId,
+    updateProfile: updateProfile,
+    localProfile: localProfile,
   };
 })();
