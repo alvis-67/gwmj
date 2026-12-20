@@ -135,14 +135,66 @@ test("current-game stats count declared 8番 and 10番, ignore draws, and count 
   const sai = stats.players.find((row) => row.id === "SAI");
   assert.equal(alvis.wins, 2);
   assert.equal(alvis.fan8, 2);
+  assert.equal(alvis.fan9, 0);
   assert.equal(alvis.fan10, 0);
+  assert.equal(alvis.selfDrawWins, 1);
+  assert.equal(alvis.discardWins, 1);
   assert.equal(ming.wins, 1);
   assert.equal(ming.fan8, 1);
+  assert.equal(ming.fan9, 0);
   assert.equal(ming.fan10, 0);
+  assert.equal(ming.selfDrawWins, 0);
+  assert.equal(ming.discardWins, 1);
   const uncapped = currentGameStats(canonicalGame({ ...state, cap: 10 }));
   assert.equal(uncapped.players.find((row) => row.id === "ALVIS").fan10, 1);
+  assert.equal(uncapped.players.find((row) => row.id === "ALVIS").fan9, 0);
   assert.equal(uncapped.players.find((row) => row.id === "MING").fan8, 0);
+  assert.equal(uncapped.players.find((row) => row.id === "MING").fan9, 1);
   assert.equal(sai.wins, 1);
+  assert.equal(sai.discardWins, 1);
+  assert.equal(stats.players.find((row) => row.id === "BAK").discardWins, 0);
+});
+
+test("current-game stats count 9番 at 10-fan cap, own 自摸 and 出銃 wins, and 包自摸 as 出銃", () => {
+  const state = canonicalGame(game({
+    cap: 10,
+    playerIds: ["ALVIS", "MING", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 9 },
+      { id: "h2", kind: "win", winnerId: 1, winBy: "discard", discarderId: 0, declaredFan: 8 },
+      { id: "h3", kind: "win", winnerId: 2, winBy: "bao-self-draw", discarderId: 0, declaredFan: 10 },
+      { id: "h4", kind: "win", winnerId: 0, winBy: "discard", discarderId: 3, declaredFan: 4 },
+    ],
+  }));
+  const stats = currentGameStats(state);
+  const alvis = stats.players.find((row) => row.id === "ALVIS");
+  const ming = stats.players.find((row) => row.id === "MING");
+  const sai = stats.players.find((row) => row.id === "SAI");
+  const bak = stats.players.find((row) => row.id === "BAK");
+  assert.equal(alvis.wins, 2);
+  assert.equal(alvis.fan9, 1);
+  assert.equal(alvis.fan8, 0);
+  assert.equal(alvis.selfDrawWins, 1);
+  assert.equal(alvis.discardWins, 1);
+  assert.equal(ming.wins, 1);
+  assert.equal(ming.fan8, 1);
+  assert.equal(ming.discardWins, 1);
+  assert.equal(ming.selfDrawWins, 0);
+  assert.equal(sai.wins, 1);
+  assert.equal(sai.fan10, 1);
+  assert.equal(sai.discardWins, 1);
+  assert.equal(bak.wins, 0);
+  assert.equal(bak.selfDrawWins, 0);
+  assert.equal(bak.discardWins, 0);
+  const summary = finishedGameSummary(state, { id: "g-keep", finishedAt: "2026-12-20T04:00:00.000Z" });
+  const stored = summary.players.find((row) => row.id === "ALVIS");
+  assert.equal(stored.wins, 2);
+  assert.equal(stored.fan8, 0);
+  assert.equal(stored.fan10, 0);
+  assert.equal("fan9" in stored, false);
+  assert.equal("selfDrawWins" in stored, false);
+  assert.equal("discardWins" in stored, false);
 });
 
 test("mainland stats count wins only", () => {
@@ -163,8 +215,11 @@ test("mainland stats count wins only", () => {
   });
   const stats = currentGameStats(state);
   assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").selfDrawWins, 1);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").discardWins, 0);
   assert.equal(stats.players.find((row) => row.id === "MING").wins, 0);
   assert.equal(stats.players.find((row) => row.id === "ALVIS").fan8, 0);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").fan9, 0);
 });
 
 test("starting a new game keeps the finished-game summary for month and year stats", async () => {

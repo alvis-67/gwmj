@@ -1844,11 +1844,117 @@ test("current-game stats count declared 10番 even when the table is capped at 8
     assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
     assert.equal(stats.players.find((row) => row.id === "ALVIS").fan8, 1);
     assert.equal(stats.players.find((row) => row.id === "ALVIS").fan10, 0);
+    assert.equal(stats.players.find((row) => row.id === "ALVIS").discardWins, 1);
+    const statsText = await page.evaluate(() => document.querySelector(".id-stats")?.innerText || "");
+    assert.equal(statsText.includes("8番 1"), true);
+    assert.equal(statsText.includes("9番"), false);
+    assert.equal(statsText.includes("10番"), false);
+    assert.equal(statsText.includes("出銃 1"), true);
+    assert.equal(statsText.includes("自摸"), false);
   } finally {
     await browser.close();
     await server.close();
   }
 });
+
+test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own 出銃 wins", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await lockPlayerId(page, "東", "ALVIS");
+    await lockPlayerId(page, "南", "MING");
+    await lockPlayerId(page, "西", "SAI");
+    await lockPlayerId(page, "北", "BAK");
+    await page.waitForFunction(() => document.body.innerText.includes("今場統計"));
+    let statsText = await page.evaluate(() => document.querySelector(".id-stats")?.innerText || "");
+    assert.equal(statsText.includes("東"), true);
+    assert.equal(statsText.includes("南"), true);
+    assert.equal(statsText.includes("食糊"), false);
+    assert.equal(statsText.includes("8番"), false);
+    assert.equal(statsText.includes("9番"), false);
+    assert.equal(statsText.includes("10番"), false);
+    assert.equal(statsText.includes("自摸"), false);
+    assert.equal(statsText.includes("出銃"), false);
+
+    await clickButton(page, "打幾大?");
+    await clickButton(page, "10番封頂");
+    await clickButton(page, "完成");
+    await recordGuangdongWin(page, { winner: "東", winBy: "自摸", fan: "9" });
+    await recordGuangdongWin(page, { winner: "南", winBy: "出銃", discarder: "西", fan: "8" });
+    await recordGuangdongWin(page, { winner: "西", winBy: "包自摸", discarder: "北", fan: "10" });
+    await page.waitForFunction(() => document.querySelector(".id-stats")?.innerText.includes("9番 1"));
+    statsText = await page.evaluate(() => document.querySelector(".id-stats")?.innerText || "");
+    const rows = await page.evaluate(() => [...document.querySelectorAll(".id-stats-row")].map((row) => row.innerText));
+    const east = rows.find((row) => row.includes("東"));
+    const south = rows.find((row) => row.includes("南"));
+    const west = rows.find((row) => row.includes("西"));
+    const north = rows.find((row) => row.includes("北"));
+    assert.equal(east.includes("食糊 1"), true);
+    assert.equal(east.includes("9番 1"), true);
+    assert.equal(east.includes("自摸 1"), true);
+    assert.equal(east.includes("出銃"), false);
+    assert.equal(east.includes("8番"), false);
+    assert.equal(south.includes("食糊 1"), true);
+    assert.equal(south.includes("8番 1"), true);
+    assert.equal(south.includes("出銃 1"), true);
+    assert.equal(south.includes("自摸"), false);
+    assert.equal(west.includes("食糊 1"), true);
+    assert.equal(west.includes("10番 1"), true);
+    assert.equal(west.includes("出銃 1"), true);
+    assert.equal(north.includes("食糊"), false);
+    assert.equal(north.includes("出銃"), false);
+    assert.equal(statsText.includes("BAK"), true);
+
+    const mainlandContext = await browser.createBrowserContext();
+    const mainland = await mainlandContext.newPage();
+    mainland.on("pageerror", (err) => {
+      throw err;
+    });
+    await mainland.setViewport({ width: 390, height: 844 });
+    await mainland.goto(server.url, { waitUntil: "domcontentloaded" });
+    await mainland.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(mainland, "大陸牌");
+    await clickButton(mainland, "開始計分");
+    await mainland.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await mainland.waitForFunction(() => document.body.innerText.includes("今場統計"));
+    let mainlandStats = await mainland.evaluate(() => document.querySelector(".id-stats")?.innerText || "");
+    assert.equal(mainlandStats.includes("食糊"), false);
+    assert.equal(mainlandStats.includes("自摸"), false);
+    assert.equal(mainlandStats.includes("出銃"), false);
+    await recordMainland(mainland, "自摸", "東");
+    await recordMainland(mainland, "出銃", "南", "西");
+    await mainland.waitForFunction(() => document.querySelector(".id-stats")?.innerText.includes("自摸 1"));
+    const mainlandRows = await mainland.evaluate(() => [...document.querySelectorAll(".id-stats-row")].map((row) => row.innerText));
+    const mainlandEast = mainlandRows.find((row) => row.includes("東"));
+    const mainlandSouth = mainlandRows.find((row) => row.includes("南"));
+    const mainlandWest = mainlandRows.find((row) => row.includes("西"));
+    mainlandStats = await mainland.evaluate(() => document.querySelector(".id-stats")?.innerText || "");
+    assert.equal(mainlandEast.includes("食糊 1"), true);
+    assert.equal(mainlandEast.includes("自摸 1"), true);
+    assert.equal(mainlandEast.includes("出銃"), false);
+    assert.equal(mainlandSouth.includes("食糊 1"), true);
+    assert.equal(mainlandSouth.includes("出銃 1"), true);
+    assert.equal(mainlandWest.includes("食糊"), false);
+    assert.equal(documentHasFan(mainlandStats), false);
+    await mainlandContext.close();
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+function documentHasFan(text) {
+  return text.includes("8番") || text.includes("9番") || text.includes("10番");
+}
 
 test("starting a new game keeps the finished-game summary for month and year stats", { timeout: 90000 }, async () => {
   const pool = openDatabase();

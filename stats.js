@@ -40,7 +40,7 @@
   }
 
   function emptyRow(id, nickname) {
-    return { id: id || null, nickname: nickname || "", wins: 0, fan8: 0, fan10: 0, money: 0 };
+    return { id: id || null, nickname: nickname || "", wins: 0, fan8: 0, fan9: 0, fan10: 0, selfDrawWins: 0, discardWins: 0, money: 0 };
   }
 
   function rowKey(id, seat, from, nickname) {
@@ -150,9 +150,12 @@
       var winRow = rows[winKey] || emptyRow(id, nickname);
       winRow.nickname = nickname || winRow.nickname;
       winRow.wins += 1;
+      if (hand.winBy === "self-draw") winRow.selfDrawWins += 1;
+      if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") winRow.discardWins += 1;
       if (guangdong && Number.isInteger(hand.declaredFan)) {
         var counted = Math.min(hand.declaredFan, game && game.cap === 10 ? 10 : 8);
         if (counted === 8) winRow.fan8 += 1;
+        if (counted === 9) winRow.fan9 += 1;
         if (counted === 10) winRow.fan10 += 1;
       }
       rows[winKey] = winRow;
