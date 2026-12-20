@@ -45,6 +45,29 @@ test("player IDs canonicalise and old games without IDs still load", () => {
   assert.deepEqual(canonicalGame(withIds), withIds);
 });
 
+test("logging out unbinds a seat ID and keeps earlier hands on that ID", () => {
+  const started = canonicalGame(game({
+    players: ["東仔", "南", "西", "北"],
+    playerIds: ["ALVIS", "MING", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 8 },
+    ],
+    idDepartures: [{ seat: 0, at: 1, id: "ALVIS", nickname: "東仔" }],
+  }));
+  const loggedOut = canonicalGame({
+    ...started,
+    playerIds: [null, "MING", "SAI", "BAK"],
+    idLocked: [false, true, true, true],
+  });
+  assert.equal(loggedOut.playerIds[0], null);
+  assert.equal(playerIdAtHand(loggedOut, 0, 0), "ALVIS");
+  assert.equal(idTakenInGame(loggedOut, "ALVIS", 1).departed, true);
+  assert.equal(idTakenInGame(loggedOut, "ALVIS", 0), null);
+  const stats = currentGameStats(loggedOut);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
+});
+
 test("duplicate IDs in one game are detected and a free ID can be suggested", () => {
   const state = canonicalGame(game({
     playerIds: ["ALVIS", "MING", null, null],

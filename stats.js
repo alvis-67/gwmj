@@ -9,22 +9,32 @@
     return canonicalPlayerId(game && game.playerIds && game.playerIds[seat]);
   }
 
-  function playerIdAtHand(game, seat, handIndex) {
-    var subs = (game && Array.isArray(game.substitutions) ? game.substitutions : [])
-      .filter(function (sub) { return sub.seat === seat; })
-      .sort(function (a, b) { return a.at - b.at; });
+  function seatEvents(game, seat) {
+    var events = [];
+    var subs = game && Array.isArray(game.substitutions) ? game.substitutions : [];
     for (var i = 0; i < subs.length; i += 1) {
-      if (handIndex < subs[i].at) return canonicalPlayerId(subs[i].leftId);
+      if (subs[i].seat === seat) events.push({ at: subs[i].at, id: canonicalPlayerId(subs[i].leftId), nickname: subs[i].left || "" });
+    }
+    var departures = game && Array.isArray(game.idDepartures) ? game.idDepartures : [];
+    for (var d = 0; d < departures.length; d += 1) {
+      if (departures[d].seat === seat) events.push({ at: departures[d].at, id: canonicalPlayerId(departures[d].id), nickname: departures[d].nickname || "" });
+    }
+    events.sort(function (a, b) { return a.at - b.at; });
+    return events;
+  }
+
+  function playerIdAtHand(game, seat, handIndex) {
+    var events = seatEvents(game, seat);
+    for (var i = 0; i < events.length; i += 1) {
+      if (handIndex < events[i].at) return events[i].id;
     }
     return seatPlayerId(game, seat);
   }
 
   function nicknameAtHand(game, seat, handIndex) {
-    var subs = (game && Array.isArray(game.substitutions) ? game.substitutions : [])
-      .filter(function (sub) { return sub.seat === seat; })
-      .sort(function (a, b) { return a.at - b.at; });
-    for (var i = 0; i < subs.length; i += 1) {
-      if (handIndex < subs[i].at) return subs[i].left;
+    var events = seatEvents(game, seat);
+    for (var i = 0; i < events.length; i += 1) {
+      if (handIndex < events[i].at) return events[i].nickname;
     }
     return (game && game.players && game.players[seat]) || "";
   }
@@ -39,19 +49,17 @@
 
   function tenuresOf(game) {
     var tenures = [];
-    var subs = game && Array.isArray(game.substitutions) ? game.substitutions : [];
     var handCount = game && game.hands ? game.hands.length : 0;
     for (var seat = 0; seat < 4; seat += 1) {
-      var seatSubs = subs.filter(function (sub) { return sub.seat === seat; })
-        .sort(function (a, b) { return a.at - b.at; });
+      var seatSubs = seatEvents(game, seat);
       var from = 0;
       for (var i = 0; i < seatSubs.length; i += 1) {
         tenures.push({
           seat: seat,
           from: from,
           to: seatSubs[i].at,
-          id: canonicalPlayerId(seatSubs[i].leftId),
-          nickname: seatSubs[i].left || "",
+          id: seatSubs[i].id,
+          nickname: seatSubs[i].nickname || "",
         });
         from = seatSubs[i].at;
       }

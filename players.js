@@ -95,6 +95,14 @@
     return readTokens()[id] || null;
   }
 
+  function forgetToken(id) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return;
+    var tokens = readTokens();
+    delete tokens[canon];
+    writeJson(TOKEN_KEY, tokens);
+  }
+
   function hashPinLocal(pin, salt) {
     var text = salt + ":" + pin;
     var hash = 2166136261;
@@ -152,6 +160,14 @@
         ids.push(leftId);
       }
     }
+    var departures = game && Array.isArray(game.idDepartures) ? game.idDepartures : [];
+    for (var d = 0; d < departures.length; d += 1) {
+      var departedId = canonicalPlayerId(departures[d] && departures[d].id);
+      if (departedId && !seen[departedId]) {
+        seen[departedId] = true;
+        ids.push(departedId);
+      }
+    }
     return ids;
   }
 
@@ -170,6 +186,13 @@
       if (canonicalPlayerId(subs[i] && subs[i].leftId) === canon) {
         return { seat: subs[i].seat, name: subs[i].left || "", departed: true };
       }
+    }
+    var departures = Array.isArray(game.idDepartures) ? game.idDepartures : [];
+    for (var d = departures.length - 1; d >= 0; d -= 1) {
+      if (canonicalPlayerId(departures[d] && departures[d].id) !== canon) continue;
+      var seatId = seats[departures[d].seat];
+      if (departures[d].seat === exceptSeat && !seatId) return null;
+      return { seat: departures[d].seat, name: departures[d].nickname || "", departed: true };
     }
     return null;
   }
@@ -342,6 +365,7 @@
     lookupId: lookupId,
     claimId: claimId,
     updateProfile: updateProfile,
+    forgetToken: forgetToken,
     localProfile: localProfile,
   };
 })();
