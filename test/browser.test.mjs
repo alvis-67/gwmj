@@ -784,7 +784,7 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(host, "大陸牌");
     await clickButton(host, "開共享房");
-    await host.waitForFunction(() => location.search.includes("room="));
+    await host.waitForFunction(() => location.search.includes("room=") && Boolean(document.querySelector("img.site-banner")));
     const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
     assert.match(code, /^[0-9]{4}$/);
     await host.waitForFunction(() => document.body.innerText.includes("打幾大"));
@@ -795,7 +795,7 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await guest.click('input[aria-label="房號"]');
     await guest.type('input[aria-label="房號"]', code);
     await clickButton(guest, "入房");
-    await guest.waitForFunction(() => document.body.innerText.includes("打幾大"), { timeout: 8000 });
+    await guest.waitForFunction(() => location.search.includes("room=") && Boolean(document.querySelector("img.site-banner")), { timeout: 8000 });
     assert.equal(await guest.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
 
     await clickButton(host, "開始計分");
@@ -2599,6 +2599,9 @@ async function headerRowMetrics(page) {
       chipLeftOfButtons: chipBox.right <= actionsBox.left + 1,
       topHeight: topBox.height,
       questionMark: document.body.innerText.includes("打幾大?"),
+      chipFont: Number.parseFloat(getComputedStyle(chip).fontSize),
+      buttonFont: Number.parseFloat(getComputedStyle(document.querySelector(".header-btn")).fontSize),
+      bodyFont: Number.parseFloat(getComputedStyle(document.body).fontSize),
     };
   });
 }
@@ -2627,6 +2630,8 @@ test("in-game header keeps status and buttons on one phone-width row", { timeout
     assert.equal(header.chipText.includes("8番封頂"), true);
     assert.equal(header.sameRow, true);
     assert.equal(header.chipLeftOfButtons, true);
+    assert.equal(header.buttonFont < header.bodyFont, true);
+    assert.equal(header.chipFont < header.buttonFont, true);
 
     await clickButton(page, "打幾大");
     await page.waitForFunction(() => document.querySelector(".sheet-header h2")?.textContent.trim() === "打幾大");
