@@ -412,7 +412,11 @@ test("two phones share a hand and a stale write asks for refresh", { timeout: 90
     const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
     assert.match(code, /^[0-9]{4}$/);
     await host.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
-    await host.waitForFunction(() => document.body.innerText.includes("入呢個四位數字房號"));
+    await host.waitForFunction((room) => {
+      const panel = document.querySelector(".room-panel");
+      const text = panel ? panel.innerText : "";
+      return text.includes(room) && !text.includes("另外三位開同一個網站") && !text.includes("?room=");
+    }, {}, code);
     await host.waitForFunction(() => window.gwmjRoom.version === 1);
     await new Promise((resolve) => setTimeout(resolve, 2500));
     assert.equal(await host.evaluate(() => window.gwmjRoom.version), 1);
@@ -1552,7 +1556,7 @@ test("PayMe belongs to the player ID across logout and login", { timeout: 90000 
     await page.type(`input[aria-label="ID PayMe ${name}"]`, "payidlink");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID PAYID"));
+    await page.waitForFunction(() => document.querySelector('button[aria-label^="玩家 ID "]')?.textContent.trim() === "PAYID");
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("已加 PayMe"));
     let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
@@ -1600,7 +1604,7 @@ test("closing nested ID dialogs restores page scrolling", { timeout: 90000 }, as
     await page.type(`input[aria-label="PIN ${name}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID SCROLL1"));
+    await page.waitForFunction((player) => document.querySelector(`button[aria-label="玩家 ID ${player}"]`)?.textContent.trim() === "SCROLL1", {}, name);
     await page.waitForFunction(() => !document.querySelector(".sheet") && !document.querySelector(".dialog"));
     let state = await page.evaluate(() => ({
       overflow: document.body.style.overflow,
@@ -1644,7 +1648,7 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
     await clickButton(page, "鎖定 ID");
     await page.waitForFunction(() => document.body.innerText.includes("ID 係 SETUP1，之後唔可以改，確定？"));
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID SETUP1"));
+    await page.waitForFunction((player) => document.querySelector(`button[aria-label="玩家 ID ${player}"]`)?.textContent.trim() === "SETUP1", {}, name);
     let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.playerIds[0], "SETUP1");
     assert.equal(stored.idLocked[0], true);
@@ -1670,7 +1674,7 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
     await page.type(`input[aria-label="PIN ${name}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID SETUP1"));
+    await page.waitForFunction((player) => document.querySelector(`button[aria-label="玩家 ID ${player}"]`)?.textContent.trim() === "SETUP1", {}, name);
     stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.playerIds[0], "SETUP1");
   } finally {
@@ -1997,7 +2001,7 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
     await page.type(`input[aria-label="PIN ${names[0]}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction((name) => document.body.innerText.includes("ID KEEPME") || document.querySelector(`button[aria-label="玩家 ID ${name}"]`)?.textContent.includes("KEEPME"), {}, names[0]);
+    await page.waitForFunction((name) => document.querySelector(`button[aria-label="玩家 ID ${name}"]`)?.textContent.trim() === "KEEPME", {}, names[0]);
 
     await page.click(`button[aria-label="玩家 ID ${names[1]}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${names[1]}"]`);
@@ -2006,7 +2010,7 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
     await page.type(`input[aria-label="ID PayMe ${names[1]}"]`, "delmelink");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID DELME"));
+    await page.waitForFunction((name) => document.querySelector(`button[aria-label="玩家 ID ${name}"]`)?.textContent.trim() === "DELME", {}, names[1]);
 
     await page.click(`button[aria-label="玩家 ID ${names[2]}"]`);
     await page.waitForSelector('button[aria-label="刪除 ID DELME"]');
@@ -2066,7 +2070,7 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
   }
 });
 
-test("shared room panel shows the room code and link without a copy button", { timeout: 90000 }, async () => {
+test("shared room panel shows the room code without helper text, link, or a copy button", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);
   const browser = await launch();
@@ -2091,7 +2095,10 @@ test("shared room panel shows the room code and link without a copy button", { t
       };
     });
     assert.equal(panel.text.includes(code), true);
-    assert.equal(panel.text.includes("?room=" + code), true);
+    assert.equal(panel.text.includes("另外三位開同一個網站"), false);
+    assert.equal(panel.text.includes("入呢個四位數字房號"), false);
+    assert.equal(panel.text.includes("?room=" + code), false);
+    assert.equal(panel.text.includes("https://"), false);
     assert.equal(panel.buttons.includes("複製連結"), false);
     assert.equal(panel.buttons.includes("已複製"), false);
     assert.equal(panel.buttons.includes("更新"), true);
@@ -2231,7 +2238,7 @@ test("setup logout restores the typed seat name and photo from before login", { 
     await page.type('input[aria-label="PIN 南"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID SETUPID"));
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.trim() === "SETUPID");
     await page.click('button[aria-label="登出 ID 南"]');
     await clickDialogButton(page, "登出 ID");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.includes("設定 ID"));
@@ -2266,7 +2273,7 @@ test("setup logout restores the typed seat name and photo from before login", { 
     await page.type('input[aria-label="PIN 阿明"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
-    await page.waitForFunction(() => document.body.innerText.includes("ID SETUPID"));
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.trim() === "SETUPID");
     assert.equal(await page.$eval(".name-field input", (input) => input.value), "南");
 
     const logoutLabel = await page.$eval('button[aria-label^="登出 ID "]', (button) => button.getAttribute("aria-label"));
@@ -2302,7 +2309,7 @@ test("previously registered IDs stay on this browser and are not copied from the
     await owner.type('input[aria-label="PIN 東"]', "1234");
     await clickButton(owner, "鎖定 ID");
     await clickButton(owner, "確定");
-    await owner.waitForFunction(() => document.body.innerText.includes("ID ALVIS"));
+    await owner.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.trim() === "ALVIS");
     await owner.click('button[aria-label="玩家 ID 南"]');
     await owner.waitForSelector('button[aria-label="揀 ID ALVIS"]');
 
@@ -2346,7 +2353,7 @@ test("previously registered IDs stay on this browser and are not copied from the
     await fresh.type('input[aria-label="PIN 東"]', "1234");
     await clickButton(fresh, "鎖定 ID");
     await clickButton(fresh, "確定");
-    await fresh.waitForFunction(() => document.body.innerText.includes("ID ALVIS"));
+    await fresh.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.trim() === "ALVIS");
     await fresh.click('button[aria-label="玩家 ID 南"]');
     await fresh.waitForSelector('button[aria-label="揀 ID ALVIS"]');
   } finally {
