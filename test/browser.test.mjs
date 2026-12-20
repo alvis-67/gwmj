@@ -343,7 +343,8 @@ test("saved Guangdong game without a mode field still scores as before", async (
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
     await page.waitForFunction(() => document.body.innerText.includes("+$24"));
     const text = await page.evaluate(() => document.body.innerText);
-    assert.equal(text.includes("廣東牌計分"), true);
+    assert.equal(await page.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
+    assert.equal(await page.title(), "GW 麻雀計分器");
     assert.equal(text.includes("記一手"), true);
   } finally {
     await browser.close();
@@ -363,8 +364,9 @@ test("mainland mode records a kong immediately and a self-draw", async () => {
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "大陸牌");
-    await page.waitForFunction(() => document.body.innerText.includes("大陸牌計分"));
+    await page.waitForFunction(() => document.body.innerText.includes("打幾大?"));
     const setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(await page.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
     assert.equal(setupText.includes("打幾大?"), true);
     assert.equal(setupText.includes("10/20"), true);
     assert.equal(setupText.includes("20/40"), true);
@@ -730,8 +732,9 @@ test("setup screens omit the old helper sentences and keep the controls", async 
     assert.equal(setupText.includes("打出 9番或 10番都當 8番計。"), false);
 
     await clickButton(page, "大陸牌");
-    await page.waitForFunction(() => document.body.innerText.includes("大陸牌計分"));
+    await page.waitForFunction(() => document.body.innerText.includes("打幾大?"));
     setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(await page.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
     for (const sentence of removed) {
       assert.equal(setupText.includes(sentence), false, `mainland ${sentence}`);
     }
@@ -781,14 +784,16 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await host.waitForFunction(() => location.search.includes("room="));
     const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
     assert.match(code, /^[0-9]{4}$/);
-    await host.waitForFunction(() => document.body.innerText.includes("大陸牌計分"));
+    await host.waitForFunction(() => document.body.innerText.includes("打幾大?"));
+    assert.equal(await host.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
 
     await guest.goto(server.url, { waitUntil: "domcontentloaded" });
     await guest.waitForSelector('input[aria-label="房號"]');
     await guest.click('input[aria-label="房號"]');
     await guest.type('input[aria-label="房號"]', code);
     await clickButton(guest, "入房");
-    await guest.waitForFunction(() => document.body.innerText.includes("大陸牌計分"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("打幾大?"), { timeout: 8000 });
+    assert.equal(await guest.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
 
     await clickButton(host, "開始計分");
     await host.waitForFunction(() => document.body.innerText.includes("記一筆"));
