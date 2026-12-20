@@ -2362,3 +2362,69 @@ test("previously registered IDs stay on this browser and are not copied from the
     await pool.end();
   }
 });
+
+test("ID long-term records show lifetime wins, fan, losses, and money", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await page.click('button[aria-label="玩家 ID 東"]');
+    await page.waitForSelector('input[aria-label="玩家 ID 東"]');
+    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await page.type('input[aria-label="PIN 東"]', "1234");
+    await clickButton(page, "鎖定 ID");
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("睇 ID"));
+
+    await recordGuangdongWin(page, { winner: "東", winBy: "自摸", fan: "5" });
+    await recordGuangdongWin(page, { winner: "南", winBy: "出銃", discarder: "東", fan: "4" });
+    await recordGuangdongWin(page, { winner: "西", winBy: "包自摸", discarder: "東", fan: "10" });
+    await recordGuangdongWin(page, { winner: "南", winBy: "自摸", fan: "6" });
+    await clickButton(page, "流局");
+    await clickButton(page, "記低");
+    await recordGuangdongWin(page, { winner: "東", winBy: "出銃", discarder: "南", fan: "9" });
+
+    await clickButton(page, "新開一場");
+    await clickButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+
+    await clickButton(page, "長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("長期紀錄"));
+    const general = await page.evaluate(() => document.body.innerText);
+    assert.equal(general.includes("累積 · ALVIS"), false);
+    await clickButton(page, "關閉");
+
+    await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
+    await clickButton(page, "睇長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
+    const text = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS"]')?.innerText || "");
+    assert.equal(text.includes("食糊鋪數 2"), true);
+    assert.equal(text.includes("每鋪食糊嘅番數 5番、8番"), true);
+    assert.equal(text.includes("輸咗 3 鋪"), true);
+    assert.equal(text.includes("其中出銃 2 鋪"), true);
+    assert.equal(text.includes("出銃包括包自摸。"), true);
+    assert.equal(text.includes("輸自摸 1 鋪"), true);
+    const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVIS"));
+    const money = records.lifetime.money;
+    assert.equal(text.includes("累積贏輸 " + (money > 0 ? "+" : "") + "$" + money), true);
+    assert.equal(records.lifetime.wins, 2);
+    assert.deepEqual(records.lifetime.winFans, [5, 8]);
+    assert.equal(records.lifetime.losses, 3);
+    assert.equal(records.lifetime.discardLosses, 2);
+    assert.equal(records.lifetime.selfDrawLosses, 1);
+    await page.screenshot({ path: "/tmp/id-lifetime-records.png", fullPage: true });
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

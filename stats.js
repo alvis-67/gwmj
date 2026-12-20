@@ -188,6 +188,9 @@
             record.discarderPlayerId = playerIdAtHand(game, hand.discarderId, index);
           }
         }
+        record.seatPlayerIds = [0, 1, 2, 3].map(function (seat) {
+          return playerIdAtHand(game, seat, index);
+        });
         return record;
       }),
       players: stats.players.map(function (row) {
@@ -273,6 +276,104 @@
     });
   }
 
+  function summaryHasPlayer(summary, id) {
+    return ((summary && summary.players) || []).some(function (player) {
+      return canonicalPlayerId(player.id) === id;
+    });
+  }
+
+  function playerMoneyInSummary(summary, id) {
+    var money = 0;
+    var players = (summary && summary.players) || [];
+    for (var i = 0; i < players.length; i += 1) {
+      if (canonicalPlayerId(players[i].id) === id) money += Number(players[i].money) || 0;
+    }
+    return money;
+  }
+
+  function playerOnHand(summary, hand, id) {
+    if (hand && Array.isArray(hand.seatPlayerIds)) {
+      for (var s = 0; s < hand.seatPlayerIds.length; s += 1) {
+        if (canonicalPlayerId(hand.seatPlayerIds[s]) === id) return true;
+      }
+      return false;
+    }
+    var named = [hand && hand.winnerPlayerId, hand && hand.discarderPlayerId, hand && hand.playerPlayerId];
+    for (var n = 0; n < named.length; n += 1) {
+      if (canonicalPlayerId(named[n]) === id) return true;
+    }
+    return summaryHasPlayer(summary, id);
+  }
+
+  function handCountedFan(hand, summary) {
+    if (hand && Number.isInteger(hand.countedFan)) return hand.countedFan;
+    if (!hand || !Number.isInteger(hand.declaredFan)) return null;
+    var cap = summary && summary.cap === 10 ? 10 : 8;
+    return Math.min(hand.declaredFan, cap);
+  }
+
+  function playerLifetimeStats(summaries, playerId) {
+    var id = canonicalPlayerId(playerId);
+    var empty = {
+      id: id,
+      wins: 0,
+      winFans: [],
+      losses: 0,
+      discardLosses: 0,
+      selfDrawLosses: 0,
+      money: 0,
+      showFan: false,
+    };
+    if (!id) return empty;
+    var ordered = (summaries || []).slice().sort(function (a, b) {
+      return String((a && a.finishedAt) || "").localeCompare(String((b && b.finishedAt) || ""));
+    });
+    var result = {
+      id: id,
+      wins: 0,
+      winFans: [],
+      losses: 0,
+      discardLosses: 0,
+      selfDrawLosses: 0,
+      money: 0,
+      showFan: false,
+    };
+    for (var i = 0; i < ordered.length; i += 1) {
+      var summary = ordered[i];
+      if (!summaryHasPlayer(summary, id)) continue;
+      result.money += playerMoneyInSummary(summary, id);
+      var mainland = summary.ruleId === "mainland";
+      if (!mainland) result.showFan = true;
+      var hands = summary.hands || [];
+      for (var h = 0; h < hands.length; h += 1) {
+        var hand = hands[h];
+        if (!hand || hand.kind !== "win") continue;
+        if (!playerOnHand(summary, hand, id)) continue;
+        var winnerId = canonicalPlayerId(hand.winnerPlayerId);
+        if (winnerId === id) {
+          result.wins += 1;
+          if (!mainland) {
+            var fan = handCountedFan(hand, summary);
+            if (fan != null) result.winFans.push(fan);
+          }
+          continue;
+        }
+        if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") {
+          if (canonicalPlayerId(hand.discarderPlayerId) === id) {
+            result.losses += 1;
+            result.discardLosses += 1;
+          }
+          continue;
+        }
+        if (hand.winBy === "self-draw") {
+          result.losses += 1;
+          result.selfDrawLosses += 1;
+        }
+      }
+    }
+    return result;
+  }
+
   function fetchJson(url, options) {
     return fetch(url, options || {}).then(function (res) {
       return res.json().catch(function () { return {}; }).then(function (body) {
@@ -322,6 +423,7 @@
         summaries: summaries,
         months: aggregateRecords(summaries, "month"),
         years: aggregateRecords(summaries, "year"),
+        lifetime: playerLifetimeStats(summaries, id),
       };
     });
   }
@@ -372,6 +474,7 @@
     currentGameStats: currentGameStats,
     finishedGameSummary: finishedGameSummary,
     aggregateRecords: aggregateRecords,
+    playerLifetimeStats: playerLifetimeStats,
     readLocalRecords: readLocalRecords,
     saveFinishedGame: saveFinishedGame,
     loadRecords: loadRecords,
