@@ -57,6 +57,7 @@ const staticFiles = new Map([
   ["/players.js", "players.js"],
   ["/stats.js", "stats.js"],
   ["/jackpot.js", "jackpot.js"],
+  ["/banner.png", "banner.png"],
 ]);
 
 export async function startApp(pool) {
@@ -86,7 +87,7 @@ export async function startApp(pool) {
       const body = fs.readFileSync(file);
       res.statusCode = 200;
       res.setHeader("cache-control", "no-store");
-      res.setHeader("content-type", name.endsWith(".js") ? "text/javascript; charset=utf-8" : "text/html; charset=utf-8");
+      res.setHeader("content-type", name.endsWith(".js") ? "text/javascript; charset=utf-8" : name.endsWith(".png") ? "image/png" : "text/html; charset=utf-8");
       res.end(body);
     } catch (err) {
       console.error(err);
