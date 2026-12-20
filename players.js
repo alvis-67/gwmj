@@ -50,7 +50,7 @@
     } catch (err) {}
   }
 
-  function readRegistry() {
+  function storedRegistry() {
     var parsed = readJson(REGISTRY_KEY, []);
     if (!Array.isArray(parsed)) return [];
     var ids = [];
@@ -64,14 +64,39 @@
     return ids;
   }
 
+  function browserOwnsId(id) {
+    return Boolean(readProfiles()[id] || readTokens()[id]);
+  }
+
+  function readRegistry() {
+    var ids = [];
+    var seen = {};
+    function add(value) {
+      var id = canonicalPlayerId(value);
+      if (!id || seen[id] || !browserOwnsId(id)) return;
+      seen[id] = true;
+      ids.push(id);
+    }
+    var stored = storedRegistry();
+    for (var i = 0; i < stored.length; i += 1) add(stored[i]);
+    var profiles = readProfiles();
+    var profileIds = Object.keys(profiles);
+    for (var p = 0; p < profileIds.length; p += 1) add(profileIds[p]);
+    var tokens = readTokens();
+    var tokenIds = Object.keys(tokens);
+    for (var t = 0; t < tokenIds.length; t += 1) add(tokenIds[t]);
+    ids.sort();
+    return ids;
+  }
+
   function rememberId(id) {
     var canon = canonicalPlayerId(id);
     if (!canon) return readRegistry();
-    var next = readRegistry();
+    var next = storedRegistry();
     if (next.indexOf(canon) === -1) next.push(canon);
     next.sort();
     writeJson(REGISTRY_KEY, next);
-    return next;
+    return readRegistry();
   }
 
   function readProfiles() {
@@ -106,7 +131,7 @@
   function forgetLocalId(id) {
     var canon = canonicalPlayerId(id);
     if (!canon) return readRegistry();
-    var next = readRegistry().filter(function (item) { return item !== canon; });
+    var next = storedRegistry().filter(function (item) { return item !== canon; });
     writeJson(REGISTRY_KEY, next);
     var profiles = readProfiles();
     delete profiles[canon];
@@ -259,23 +284,9 @@
   }
 
   function loadRegistry() {
-    var local = readRegistry();
-    return syncAvailable().then(function (available) {
-      if (!available) return local;
-      return fetchJson("/api/players").then(function (response) {
-        if (!response.res.ok || !Array.isArray(response.body.ids)) return local;
-        var merged = local.slice();
-        for (var i = 0; i < response.body.ids.length; i += 1) {
-          var id = canonicalPlayerId(response.body.ids[i]);
-          if (id && merged.indexOf(id) === -1) merged.push(id);
-        }
-        merged.sort();
-        writeJson(REGISTRY_KEY, merged);
-        return merged;
-      });
-    }).catch(function () {
-      return local;
-    });
+    var own = readRegistry();
+    writeJson(REGISTRY_KEY, own);
+    return Promise.resolve(own);
   }
 
   function lookupId(id) {
