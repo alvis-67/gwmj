@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalPayme, canonicalPaymeList } from "../lib/payme.mjs";
+import { canonicalPayme, canonicalPaymeInput, canonicalPaymeList } from "../lib/payme.mjs";
 import { canonicalGame } from "../lib/game-state.mjs";
 
 test("personal PayMe PayLinks are accepted and other URLs are rejected", () => {
@@ -15,6 +15,11 @@ test("personal PayMe PayLinks are accepted and other URLs are rejected", () => {
   assert.equal(canonicalPayme("javascript:alert(1)"), null);
   assert.equal(canonicalPayme("https://payme.hsbc/"), null);
   assert.equal(canonicalPayme(""), null);
+  assert.equal(canonicalPaymeInput("eastplayer"), "https://payme.hsbc/eastplayer");
+  assert.equal(canonicalPaymeInput("https://payme.hsbc/eastplayer"), "https://payme.hsbc/eastplayer");
+  assert.equal(canonicalPaymeInput("payme.hsbc/eastplayer"), "https://payme.hsbc/eastplayer");
+  assert.equal(canonicalPaymeInput("https://qr.payme.hsbc.com.hk/2/AbCdEf123"), "https://qr.payme.hsbc.com.hk/2/AbCdEf123");
+  assert.equal(canonicalPaymeInput(""), null);
   assert.deepEqual(canonicalPaymeList(["payme.hsbc/a", "nope", null, "payme.hsbc/d"]), [
     "https://payme.hsbc/a",
     null,
