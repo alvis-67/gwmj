@@ -125,7 +125,7 @@ test("local mode still scores when sync is unavailable", async () => {
     await page.waitForFunction(() => document.body.innerText.includes("同步未開通"));
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     const setupText = await page.evaluate(() => document.body.innerText);
-    assert.equal(setupText.includes("打幾大?"), true);
+    assert.equal(setupText.includes("打幾大"), true);
     assert.equal(setupText.includes("台面"), false);
     for (const stake of ["10番 1024", "10番 512", "10番 256", "10番 128"]) {
       assert.equal(setupText.includes(stake), true, stake);
@@ -133,7 +133,7 @@ test("local mode still scores when sync is unavailable", async () => {
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
     const gameText = await page.evaluate(() => document.body.innerText);
-    assert.equal(gameText.includes("打幾大?"), true);
+    assert.equal(gameText.includes("打幾大"), true);
     assert.equal(gameText.includes("台面"), false);
     await recordSelfDraw(page, "東", "3");
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
@@ -278,7 +278,7 @@ test("Guangdong caps still apply to 包自摸 and 10番封頂 keeps 9番", async
     await page.waitForFunction(() => document.body.innerText.includes("東 食糊 9番（封頂計 8番） · 南包自摸"));
     await page.waitForFunction(() => document.body.innerText.includes("+$192"));
 
-    await clickButton(page, "打幾大?");
+    await clickButton(page, "打幾大");
     await clickButton(page, "10番封頂");
     await clickButton(page, "改並重計");
     await page.waitForFunction(() => document.body.innerText.includes("東 食糊 9番 · 南包自摸"));
@@ -364,10 +364,10 @@ test("mainland mode records a kong immediately and a self-draw", async () => {
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "大陸牌");
-    await page.waitForFunction(() => document.body.innerText.includes("打幾大?"));
+    await page.waitForFunction(() => document.body.innerText.includes("打幾大"));
     const setupText = await page.evaluate(() => document.body.innerText);
     assert.equal(await page.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
-    assert.equal(setupText.includes("打幾大?"), true);
+    assert.equal(setupText.includes("打幾大"), true);
     assert.equal(setupText.includes("10/20"), true);
     assert.equal(setupText.includes("20/40"), true);
     assert.equal(setupText.includes("封頂"), false);
@@ -712,7 +712,7 @@ test("setup screens omit the old helper sentences and keep the controls", async 
       "自摸每位 $10，出銃 $20",
       "自摸每位 $20，出銃 $40",
     ];
-    const keptGuangdong = ["玩家", "玩法", "封頂", "打幾大?", "影相", "入房", "開共享房", "開始計分", "打出 9番或 10番都當 8番計。"];
+    const keptGuangdong = ["玩家", "玩法", "封頂", "打幾大", "影相", "入房", "開共享房", "開始計分", "打出 9番或 10番都當 8番計。"];
 
     let setupText = await page.evaluate(() => document.body.innerText);
     for (const sentence of removed) {
@@ -735,14 +735,14 @@ test("setup screens omit the old helper sentences and keep the controls", async 
     assert.equal(setupText.includes("打出 9番或 10番都當 8番計。"), false);
 
     await clickButton(page, "大陸牌");
-    await page.waitForFunction(() => document.body.innerText.includes("打幾大?"));
+    await page.waitForFunction(() => document.body.innerText.includes("打幾大"));
     setupText = await page.evaluate(() => document.body.innerText);
     assert.equal(await page.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
     for (const sentence of removed) {
       assert.equal(setupText.includes(sentence), false, `mainland ${sentence}`);
     }
     assert.equal(setupText.includes("槓即刻入帳"), false);
-    assert.equal(setupText.includes("打幾大?"), true);
+    assert.equal(setupText.includes("打幾大"), true);
     assert.equal(setupText.includes("10/20"), true);
     assert.equal(setupText.includes("20/40"), true);
     assert.equal(setupText.includes("封頂"), false);
@@ -787,7 +787,7 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await host.waitForFunction(() => location.search.includes("room="));
     const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
     assert.match(code, /^[0-9]{4}$/);
-    await host.waitForFunction(() => document.body.innerText.includes("打幾大?"));
+    await host.waitForFunction(() => document.body.innerText.includes("打幾大"));
     assert.equal(await host.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
 
     await guest.goto(server.url, { waitUntil: "domcontentloaded" });
@@ -795,7 +795,7 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await guest.click('input[aria-label="房號"]');
     await guest.type('input[aria-label="房號"]', code);
     await clickButton(guest, "入房");
-    await guest.waitForFunction(() => document.body.innerText.includes("打幾大?"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("打幾大"), { timeout: 8000 });
     assert.equal(await guest.$eval("img.site-banner", (img) => img.getAttribute("alt")), "GW 麻雀計分器");
 
     await clickButton(host, "開始計分");
@@ -1885,7 +1885,7 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
     assert.equal(statsText.includes("自摸"), false);
     assert.equal(statsText.includes("出銃"), false);
 
-    await clickButton(page, "打幾大?");
+    await clickButton(page, "打幾大");
     await clickButton(page, "10番封頂");
     await clickButton(page, "完成");
     await recordGuangdongWin(page, { winner: "東", winBy: "自摸", fan: "9" });
@@ -2575,6 +2575,94 @@ test("Guangdong Jackpot option, in-game pot, cut, and undo", { timeout: 90000 },
     assert.equal(afterWin.includes("Jackpot 抽 $8"), true);
     await clickButton(page, "撤銷上一手");
     await page.waitForFunction(() => document.body.innerText.includes("Jackpot $0"));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+async function headerRowMetrics(page) {
+  return page.evaluate(() => {
+    const chip = document.querySelector(".table-chip");
+    const actions = document.querySelector(".header-actions");
+    const top = document.querySelector(".header-top");
+    const buttons = [...document.querySelectorAll(".header-btn")].map((button) => button.textContent.trim());
+    if (!chip || !actions || !top) return null;
+    const chipBox = chip.getBoundingClientRect();
+    const actionsBox = actions.getBoundingClientRect();
+    const topBox = top.getBoundingClientRect();
+    const overlap = Math.min(chipBox.bottom, actionsBox.bottom) - Math.max(chipBox.top, actionsBox.top);
+    return {
+      buttons,
+      chipText: chip.textContent.trim(),
+      sameRow: overlap > 8,
+      chipLeftOfButtons: chipBox.right <= actionsBox.left + 1,
+      topHeight: topBox.height,
+      questionMark: document.body.innerText.includes("打幾大?"),
+    };
+  });
+}
+
+test("in-game header keeps status and buttons on one phone-width row", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("打幾大"), true);
+    assert.equal(setupText.includes("打幾大?"), false);
+    assert.equal(await page.$(".table-chip"), null);
+
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    let header = await headerRowMetrics(page);
+    assert.equal(header.questionMark, false);
+    assert.deepEqual(header.buttons, ["番數表", "打幾大", "開房"]);
+    assert.equal(header.chipText.includes("8番封頂"), true);
+    assert.equal(header.sameRow, true);
+    assert.equal(header.chipLeftOfButtons, true);
+
+    await clickButton(page, "打幾大");
+    await page.waitForFunction(() => document.querySelector(".sheet-header h2")?.textContent.trim() === "打幾大");
+    await clickButton(page, "10番封頂");
+    await clickButton(page, "Jackpot");
+    await clickButton(page, "八抽一");
+    await clickButton(page, "完成");
+    await page.waitForFunction(() => document.querySelector(".table-chip")?.textContent.includes("Jackpot"));
+    header = await headerRowMetrics(page);
+    assert.equal(header.chipText.includes("Jackpot"), true);
+    assert.equal(header.chipText.includes("八抽一"), true);
+    assert.equal(header.sameRow, true);
+    assert.equal(header.chipLeftOfButtons, true);
+
+    await page.setViewport({ width: 320, height: 844 });
+    header = await headerRowMetrics(page);
+    assert.equal(header.sameRow, true);
+    assert.equal(header.chipLeftOfButtons, true);
+    assert.deepEqual(header.buttons, ["番數表", "打幾大", "開房"]);
+
+    await page.setViewport({ width: 390, height: 844 });
+    await clickButton(page, "新開一場");
+    await clickDialogButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    header = await headerRowMetrics(page);
+    assert.equal(header.questionMark, false);
+    assert.deepEqual(header.buttons, ["打幾大", "開房"]);
+    assert.equal(header.sameRow, true);
+    assert.equal(header.chipLeftOfButtons, true);
+    await page.setViewport({ width: 320, height: 844 });
+    header = await headerRowMetrics(page);
+    assert.equal(header.sameRow, true);
+    assert.deepEqual(header.buttons, ["打幾大", "開房"]);
   } finally {
     await browser.close();
     await server.close();
