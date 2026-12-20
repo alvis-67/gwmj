@@ -2065,3 +2065,41 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
     await pool.end();
   }
 });
+
+test("shared room panel shows the room code and link without a copy button", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector('input[aria-label="房號"]');
+    await clickButton(page, "開共享房");
+    await page.waitForFunction(() => location.search.includes("room="));
+    const code = await page.evaluate(() => new URLSearchParams(location.search).get("room"));
+    assert.match(code, /^[0-9]{4}$/);
+    await page.waitForFunction((room) => document.body.innerText.includes(room), {}, code);
+    const panel = await page.evaluate(() => {
+      const section = document.querySelector(".room-panel");
+      return {
+        text: section ? section.innerText : "",
+        buttons: [...(section?.querySelectorAll("button") || [])].map((button) => button.textContent.trim()),
+      };
+    });
+    assert.equal(panel.text.includes(code), true);
+    assert.equal(panel.text.includes("?room=" + code), true);
+    assert.equal(panel.buttons.includes("複製連結"), false);
+    assert.equal(panel.buttons.includes("已複製"), false);
+    assert.equal(panel.buttons.includes("更新"), true);
+    assert.equal(panel.buttons.includes("離開房間"), true);
+    assert.equal(await page.evaluate(() => typeof window.gwmjRoom.copyLink), "undefined");
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});

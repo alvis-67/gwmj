@@ -92,7 +92,6 @@
       status: "",
       conflict: false,
       offline: false,
-      copied: false,
       ready: false,
       busy: false,
       alive: false,
@@ -127,7 +126,6 @@
           status: client.status,
           conflict: client.conflict,
           offline: client.offline,
-          copied: client.copied,
           version: client.version,
           ready: client.ready,
           busy: client.busy,
@@ -137,10 +135,6 @@
         client.snapJson = json;
         client.snap = next;
         return next;
-      },
-      link: function () {
-        if (!client.code) return "";
-        return location.origin + location.pathname + "?room=" + client.code;
       },
       backupIfSolo: function () {
         var mode = storageGet(MODE_KEY);
@@ -495,29 +489,6 @@
           client.status = "而家更新唔到，請再試。";
           client.emit();
         });
-      },
-      copyLink: function () {
-        if (!client.code) return Promise.resolve();
-        var link = client.link();
-        var done = function () {
-          client.copied = true;
-          client.emit();
-          setTimeout(function () {
-            client.copied = false;
-            client.emit();
-          }, 2000);
-        };
-        try {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            return navigator.clipboard.writeText(link).then(done).catch(function () {
-              client.status = "複製唔到，請自己抄低條連結。";
-              client.emit();
-            });
-          }
-        } catch (err) {}
-        client.status = "複製唔到，請自己抄低條連結。";
-        client.emit();
-        return Promise.resolve();
       },
       leave: function () {
         client.stop();
