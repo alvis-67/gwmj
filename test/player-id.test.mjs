@@ -45,6 +45,14 @@ test("player IDs canonicalise and old games without IDs still load", () => {
   assert.deepEqual(withIds.idLocked, [true, true, false, true]);
   assert.equal(withIds.substitutions[0].leftId, "OLDBOB");
   assert.deepEqual(canonicalGame(withIds), withIds);
+  const backed = canonicalGame(game({
+    players: ["東仔", "南", "西", "北"],
+    playerIds: ["ALVIS", null, null, null],
+    idLocked: [true, false, false, false],
+    idSeatBackup: [{ name: "阿明", avatar: null }, { name: "南", avatar: null }, null, null],
+  }));
+  assert.deepEqual(backed.idSeatBackup, [{ name: "阿明", avatar: null }, null, null, null]);
+  assert.equal(canonicalGame(game()).idSeatBackup, undefined);
 });
 
 test("logging out unbinds a seat ID and keeps earlier hands on that ID", () => {
