@@ -2673,3 +2673,109 @@ test("in-game header keeps status and buttons on one phone-width row", { timeout
     await server.close();
   }
 });
+
+async function visibleListState(page, selector) {
+  return page.evaluate((listSelector) => {
+    const list = document.querySelector(listSelector);
+    if (!list) return null;
+    const items = [...list.children];
+    const box = list.getBoundingClientRect();
+    const visible = items.filter((item) => {
+      const rect = item.getBoundingClientRect();
+      return rect.bottom > box.top + 1 && rect.top < box.bottom - 1;
+    }).map((item) => item.innerText);
+    return {
+      count: items.length,
+      visibleCount: visible.length,
+      visible,
+      first: items[0]?.innerText || "",
+      canScroll: list.scrollHeight > list.clientHeight + 1,
+      scrollTop: list.scrollTop,
+    };
+  }, selector);
+}
+
+test("Jackpot 紀錄 and 統計 show the newest 3 hands until the list is scrolled", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "10番封頂");
+    await clickButton(page, "Jackpot");
+    await clickButton(page, "八抽一");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+
+    const winners = ["東", "南", "西", "北", "東"];
+    for (const winner of winners) {
+      await recordGuangdongWin(page, { winner, winBy: "自摸", fan: "3" });
+      await page.waitForFunction((name) => document.body.innerText.includes(name + " 自摸 3番"), {}, winner);
+    }
+    await page.waitForFunction(() => document.querySelectorAll(".hand-list .hand").length === 5);
+    await page.waitForFunction(() => document.querySelectorAll(".jackpot-moves li").length === 5);
+
+    let hands = await visibleListState(page, ".hand-list");
+    let jackpot = await visibleListState(page, "section[aria-labelledby='jackpot-moves-heading'] .jackpot-moves");
+    assert.equal(hands.count, 5);
+    assert.equal(jackpot.count, 5);
+    assert.equal(hands.visibleCount, 3);
+    assert.equal(jackpot.visibleCount, 3);
+    assert.equal(hands.canScroll, true);
+    assert.equal(jackpot.canScroll, true);
+    assert.equal(hands.first.includes("第 5 鋪"), true);
+    assert.equal(jackpot.first.includes("第 5 鋪"), true);
+    assert.equal(hands.visible.some((text) => text.includes("第 1 鋪")), false);
+    assert.equal(jackpot.visible.some((text) => text.includes("第 1 鋪")), false);
+
+    await page.evaluate(() => {
+      document.querySelector(".hand-list").scrollTop = document.querySelector(".hand-list").scrollHeight;
+      document.querySelector("section[aria-labelledby='jackpot-moves-heading'] .jackpot-moves").scrollTop = 9999;
+    });
+    hands = await visibleListState(page, ".hand-list");
+    jackpot = await visibleListState(page, "section[aria-labelledby='jackpot-moves-heading'] .jackpot-moves");
+    assert.equal(hands.visible.some((text) => text.includes("第 1 鋪")), true);
+    assert.equal(jackpot.visible.some((text) => text.includes("第 1 鋪")), true);
+
+    const oldestTitle = await page.evaluate(() => {
+      const oldest = [...document.querySelectorAll(".hand-list .hand")].find((hand) => hand.innerText.includes("第 1 鋪"));
+      return oldest?.querySelector(".hand-title")?.textContent.trim() || "";
+    });
+    await page.click(`button[aria-label="改正 ${oldestTitle}"]`);
+    await page.waitForSelector(".sheet");
+    await clickSheetChoice(page, "幾多番", "4番");
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => document.body.innerText.includes("自摸 4番"));
+
+    await clickButton(page, "撤銷上一手");
+    await page.waitForFunction(() => document.querySelectorAll(".hand-list .hand").length === 4);
+    await clickButton(page, "還原");
+    await page.waitForFunction(() => document.querySelectorAll(".hand-list .hand").length === 5);
+
+    await page.evaluate(() => {
+      document.querySelector(".hand-list").scrollTop = document.querySelector(".hand-list").scrollHeight;
+    });
+    const deleteTitle = await page.evaluate(() => {
+      const oldest = [...document.querySelectorAll(".hand-list .hand")].find((hand) => hand.innerText.includes("第 1 鋪"));
+      return oldest?.querySelector(".hand-title")?.textContent.trim() || "";
+    });
+    await page.click(`button[aria-label="刪除 ${deleteTitle}"]`);
+    await page.waitForSelector(".dialog");
+    await page.evaluate(() => {
+      const dialog = document.querySelector(".dialog");
+      [...(dialog?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "刪除")?.click();
+    });
+    await page.waitForFunction(() => document.querySelectorAll(".hand-list .hand").length === 4);
+    const remaining = await page.evaluate(() => [...document.querySelectorAll(".hand-list .hand")].map((hand) => hand.innerText));
+    assert.equal(remaining.some((text) => text.includes(deleteTitle)), false);
+    assert.equal(remaining.length, 4);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
