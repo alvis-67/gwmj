@@ -101,6 +101,21 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(paidReload.state.payme[0], "https://payme.hsbc/east");
   assert.equal(paidReload.state.avatars[0], avatar);
 
+  const jackpotRoom = await createRoom(pool, blankGame({
+    started: true,
+    cap: 10,
+    jackpotShare: 8,
+  }));
+  assert.equal(jackpotRoom.state.jackpotShare, 8);
+  const jackpotSaved = await updateRoom(pool, jackpotRoom.code, 1, {
+    ...jackpotRoom.state,
+    hands: [{ id: "jh1", kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, declaredFan: 8 }],
+  });
+  assert.equal(jackpotSaved.state.jackpotShare, 8);
+  const jackpotReload = await getRoom(pool, jackpotRoom.code);
+  assert.equal(jackpotReload.state.jackpotShare, 8);
+  assert.equal(jackpotReload.state.hands[0].id, "jh1");
+
   await assert.rejects(
     pool.query(
       `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,

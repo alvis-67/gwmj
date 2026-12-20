@@ -2428,3 +2428,44 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     await server.close();
   }
 });
+
+test("Guangdong Jackpot option, in-game pot, cut, and undo", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    let setupText = await page.evaluate(() => document.body.innerText);
+    assert.equal(setupText.includes("Jackpot"), false);
+    await clickButton(page, "10番封頂");
+    await page.waitForFunction(() => document.body.innerText.includes("Jackpot"));
+    await clickButton(page, "Jackpot");
+    await page.waitForFunction(() => document.body.innerText.includes("八抽一") && document.body.innerText.includes("十抽一"));
+    await page.evaluate(() => {
+      const legend = [...document.querySelectorAll("legend")].find((el) => el.textContent.trim() === "Jackpot");
+      legend?.scrollIntoView({ block: "center" });
+    });
+    await page.screenshot({ path: "/opt/cursor/artifacts/jackpot-option.png" });
+    await clickButton(page, "八抽一");
+    await clickButton(page, "10番 128");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("Jackpot $0"));
+    await recordGuangdongWin(page, { winner: "東", winBy: "出銃", discarder: "南", fan: 8 });
+    await page.waitForFunction(() => document.body.innerText.includes("Jackpot $8"));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: "/opt/cursor/artifacts/jackpot-ingame.png" });
+    const afterWin = await page.evaluate(() => document.body.innerText);
+    assert.equal(afterWin.includes("+$56"), true);
+    assert.equal(afterWin.includes("Jackpot 抽 $8"), true);
+    await clickButton(page, "撤銷上一手");
+    await page.waitForFunction(() => document.body.innerText.includes("Jackpot $0"));
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
