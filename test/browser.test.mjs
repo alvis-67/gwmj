@@ -2283,3 +2283,75 @@ test("setup logout restores the typed seat name and photo from before login", { 
     await server.close();
   }
 });
+
+test("previously registered IDs stay on this browser and are not copied from the system list", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const owner = await browser.newPage();
+    owner.on("pageerror", (err) => {
+      throw err;
+    });
+    await owner.setViewport({ width: 390, height: 844 });
+    await owner.goto(server.url, { waitUntil: "domcontentloaded" });
+    await owner.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await owner.click('button[aria-label="玩家 ID 東"]');
+    await owner.waitForSelector('input[aria-label="玩家 ID 東"]');
+    await owner.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await owner.type('input[aria-label="PIN 東"]', "1234");
+    await clickButton(owner, "鎖定 ID");
+    await clickButton(owner, "確定");
+    await owner.waitForFunction(() => document.body.innerText.includes("ID ALVIS"));
+    await owner.click('button[aria-label="玩家 ID 南"]');
+    await owner.waitForSelector('button[aria-label="揀 ID ALVIS"]');
+
+    const listed = await owner.evaluate(async () => {
+      const response = await fetch("/api/players");
+      return response.json();
+    });
+    assert.deepEqual(listed.ids, ["ALVIS"]);
+
+    const freshContext = await browser.createBrowserContext();
+    const fresh = await freshContext.newPage();
+    fresh.on("pageerror", (err) => {
+      throw err;
+    });
+    await fresh.setViewport({ width: 390, height: 844 });
+    await fresh.goto(server.url, { waitUntil: "domcontentloaded" });
+    await fresh.evaluate(() => {
+      localStorage.setItem("gd-mahjong:player-ids", JSON.stringify(["ALVIS", "OTHER"]));
+    });
+    await fresh.reload({ waitUntil: "domcontentloaded" });
+    await fresh.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await fresh.click('button[aria-label="玩家 ID 東"]');
+    await fresh.waitForSelector('input[aria-label="玩家 ID 東"]');
+    await fresh.waitForFunction(() => !document.body.innerText.includes("以前登記過嘅 ID"));
+    assert.equal(await fresh.$('button[aria-label="揀 ID ALVIS"]'), null);
+    assert.equal(await fresh.$('button[aria-label="揀 ID OTHER"]'), null);
+    const cleaned = await fresh.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:player-ids") || "[]"));
+    assert.deepEqual(cleaned, []);
+
+    await fresh.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fresh.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "鎖定 ID")?.click());
+    await fresh.waitForFunction(() => document.body.innerText.includes("請輸入 4 位數字 PIN"));
+    await fresh.type('input[aria-label="PIN 東"]', "0000");
+    await clickButton(fresh, "鎖定 ID");
+    await clickButton(fresh, "確定");
+    await fresh.waitForFunction(() => document.body.innerText.includes("PIN 唔啱"));
+    await fresh.$eval('input[aria-label="PIN 東"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await fresh.type('input[aria-label="PIN 東"]', "1234");
+    await clickButton(fresh, "鎖定 ID");
+    await clickButton(fresh, "確定");
+    await fresh.waitForFunction(() => document.body.innerText.includes("ID ALVIS"));
+    await fresh.click('button[aria-label="玩家 ID 南"]');
+    await fresh.waitForSelector('button[aria-label="揀 ID ALVIS"]');
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
