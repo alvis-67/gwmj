@@ -672,6 +672,9 @@ test("mainland 即時賽果 shows the four current balances", async () => {
     await clickButton(page, "大陸牌");
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    const playButtons = await page.evaluate(() => [...document.querySelectorAll("button")].map((button) => button.textContent.trim()));
+    assert.equal(playButtons.includes("即時賽果"), true);
+    assert.equal(playButtons.includes("長期紀錄"), false);
     await recordMainland(page, "自摸", "西");
     await clickButton(page, "即時賽果");
     await page.waitForFunction(() => document.body.innerText.includes("即時賽果"));
@@ -1871,9 +1874,9 @@ test("starting a new game keeps the finished-game summary for month and year sta
     assert.equal(stored.playerIds[0], "ALVIS");
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
-    await clickButton(page, "長期紀錄");
-    await page.waitForFunction(() => document.body.innerText.includes("長期紀錄"));
-    await page.waitForFunction(() => document.body.innerText.includes("每場手數") || document.body.innerText.includes("東"));
+    const playButtons = await page.evaluate(() => [...document.querySelectorAll("button")].map((button) => button.textContent.trim()));
+    assert.equal(playButtons.includes("即時賽果"), true);
+    assert.equal(playButtons.includes("長期紀錄"), false);
     const records = await page.evaluate(() => window.gwmjRecords.loadRecords());
     assert.equal(records.summaries[0].hands[0].winner, "東");
     assert.equal(records.months.length >= 1, true);
@@ -2402,12 +2405,9 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
-
-    await clickButton(page, "長期紀錄");
-    await page.waitForFunction(() => document.body.innerText.includes("長期紀錄"));
-    const general = await page.evaluate(() => document.body.innerText);
-    assert.equal(general.includes("累積 · ALVIS"), false);
-    await clickButton(page, "關閉");
+    const playButtons = await page.evaluate(() => [...document.querySelectorAll("button")].map((button) => button.textContent.trim()));
+    assert.equal(playButtons.includes("即時賽果"), true);
+    assert.equal(playButtons.includes("長期紀錄"), false);
 
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
     await clickButton(page, "睇長期紀錄");
