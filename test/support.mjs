@@ -54,6 +54,8 @@ const staticFiles = new Map([
   ["/room.js", "room.js"],
   ["/avatars.js", "avatars.js"],
   ["/payme.js", "payme.js"],
+  ["/players.js", "players.js"],
+  ["/stats.js", "stats.js"],
 ]);
 
 export async function startApp(pool) {
@@ -65,6 +67,8 @@ export async function startApp(pool) {
     try {
       const url = new URL(req.url, "http://127.0.0.1");
       if (url.pathname === "/api/sync") return api.sync(req, res);
+      if (url.pathname === "/api/players") return api.players(req, res);
+      if (url.pathname === "/api/records") return api.records(req, res);
       if (url.pathname === "/api/rooms") return api.rooms(req, res);
       const match = url.pathname.match(/^\/api\/rooms\/([^/]+)$/);
       if (match) {
