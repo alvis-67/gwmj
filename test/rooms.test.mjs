@@ -92,6 +92,15 @@ test("schema accepts a room and rejects a stale write", async () => {
   assert.equal(reloaded.state.avatars[0], avatar);
   assert.equal(reloaded.state.hands[0].id, "h1");
 
+  const paid = await updateRoom(pool, created.code, pictured.version, {
+    ...pictured.state,
+    payme: ["payme.hsbc/east", null, null, null],
+  });
+  assert.equal(paid.state.payme[0], "https://payme.hsbc/east");
+  const paidReload = await getRoom(pool, created.code);
+  assert.equal(paidReload.state.payme[0], "https://payme.hsbc/east");
+  assert.equal(paidReload.state.avatars[0], avatar);
+
   await assert.rejects(
     pool.query(
       `insert into rooms (code, version, state) values ($1, 1, $2::jsonb)`,

@@ -53,6 +53,7 @@ const staticFiles = new Map([
   ["/index.html", "index.html"],
   ["/room.js", "room.js"],
   ["/avatars.js", "avatars.js"],
+  ["/payme.js", "payme.js"],
 ]);
 
 export async function startApp(pool) {
