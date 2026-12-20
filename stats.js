@@ -77,6 +77,9 @@
   function scoreDeltas(game, hand) {
     if (!hand || hand.kind === "draw") return [0, 0, 0, 0];
     try {
+      if (window.gwmjJackpot && typeof window.gwmjJackpot.adjustedDeltas === "function") {
+        return window.gwmjJackpot.adjustedDeltas(game, hand);
+      }
       if (typeof window.gwmjHandDeltas === "function") {
         return window.gwmjHandDeltas(game, hand);
       }
@@ -115,7 +118,16 @@
       var tenure = tenures[t];
       var amount = 0;
       for (var i = tenure.from; i < tenure.to && i < hands.length; i += 1) {
-        amount += scoreDeltas(game, hands[i])[tenure.seat];
+        var delta = scoreDeltas(game, hands[i])[tenure.seat];
+        if (window.gwmjJackpot && window.gwmjJackpot.fracFromNumber) {
+          amount = window.gwmjJackpot.fracNumber(window.gwmjJackpot.frac(
+            window.gwmjJackpot.fracFromNumber(amount).n * window.gwmjJackpot.fracFromNumber(delta).d
+              + window.gwmjJackpot.fracFromNumber(delta).n * window.gwmjJackpot.fracFromNumber(amount).d,
+            window.gwmjJackpot.fracFromNumber(amount).d * window.gwmjJackpot.fracFromNumber(delta).d
+          ));
+        } else {
+          amount += delta;
+        }
       }
       var key = rowKey(tenure.id, tenure.seat, tenure.from, tenure.nickname);
       var row = rows[key] || emptyRow(tenure.id, tenure.nickname);
@@ -158,6 +170,25 @@
   function finishedGameSummary(game, extras) {
     extras = extras || {};
     var stats = currentGameStats(game);
+    if (window.gwmjJackpot && window.gwmjJackpot.jackpotShareOf && window.gwmjJackpot.jackpotShareOf(game)) {
+      var split = window.gwmjJackpot.endSplit(game);
+      stats.players = stats.players.map(function (row) { return Object.assign({}, row); });
+      for (var s = 0; s < split.splits.length; s += 1) {
+        var person = split.splits[s];
+        var match = null;
+        for (var p = 0; p < stats.players.length; p += 1) {
+          var row = stats.players[p];
+          if (person.playerId && row.id === person.playerId) { match = row; break; }
+          if (!person.playerId && !row.id && row.nickname === person.name) { match = row; break; }
+        }
+        if (!match) {
+          for (var q = 0; q < stats.players.length; q += 1) {
+            if (stats.players[q].nickname === person.name) { match = stats.players[q]; break; }
+          }
+        }
+        if (match) match.money += window.gwmjJackpot.fracNumber(person.amount);
+      }
+    }
     var finishedAt = extras.finishedAt || new Date().toISOString();
     return {
       id: extras.id || ("game-" + finishedAt + "-" + Math.random().toString(36).slice(2, 8)),
