@@ -867,15 +867,56 @@ test("rename keeps a PayLink and 換人 does not give it to the new player", asy
     assert.equal(after.stored.payme, undefined);
     assert.equal(after.stored.substitutions[0].left, "東仔");
     assert.equal(after.stored.substitutions[0].leftPayme, "https://payme.hsbc/eastplayer");
-    const remembered = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:seat-payme") || "null"));
-    assert.equal(remembered, null);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:payme-links") || "null"));
+    assert.equal(saved.includes("https://payme.hsbc/eastplayer"), true);
   } finally {
     await browser.close();
     await server.close();
   }
 });
 
-test("new game refills a seat PayLink after a rename", async () => {
+test("a new game does not auto-fill seat PayLinks from previous seats", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.evaluate(() => {
+      localStorage.setItem("gd-mahjong:seat-payme", JSON.stringify([
+        "https://payme.hsbc/eastplayer",
+        null,
+        null,
+        null,
+      ]));
+    });
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await savePayLink(page, "東", "eastplayer");
+    await clickButton(page, "新開一場");
+    await clickButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    const after = await page.evaluate(() => ({
+      east: document.querySelector('button[aria-label="PayMe 東"]')?.textContent.trim(),
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+      saved: JSON.parse(localStorage.getItem("gd-mahjong:payme-links") || "null"),
+    }));
+    assert.equal(after.east, "加 PayMe");
+    assert.equal(after.stored.payme, undefined);
+    assert.equal(after.saved.includes("https://payme.hsbc/eastplayer"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("a saved PayLink can be picked onto the seat being edited", async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -889,41 +930,65 @@ test("new game refills a seat PayLink after a rename", async () => {
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
     await savePayLink(page, "東", "eastplayer");
-    await page.click('button[aria-label="改名 東"]');
-    await page.waitForSelector('input[aria-label="玩家名 東"]');
-    await page.$eval('input[aria-label="玩家名 東"]', (input) => {
-      input.value = "";
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    await page.type('input[aria-label="玩家名 東"]', "東仔");
-    await clickButton(page, "完成");
-    await page.waitForFunction(() => {
-      const button = document.querySelector('button[aria-label="PayMe 東仔"]');
-      return button && button.textContent.trim() === "已加 PayMe";
-    });
     await clickButton(page, "新開一場");
     await clickButton(page, "清晒重開");
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
-    await page.evaluate(() => {
-      const game = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
-      if (game) {
-        delete game.payme;
-        localStorage.setItem("gd-mahjong:v1", JSON.stringify(game));
-      }
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await page.click('button[aria-label="PayMe 南"]');
+    await page.waitForSelector('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
+    await page.click('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
+    await page.waitForFunction(() => {
+      const button = document.querySelector('button[aria-label="PayMe 南"]');
+      return button && button.textContent.trim() === "已加 PayMe";
     });
-    await page.reload({ waitUntil: "domcontentloaded" });
+    const after = await page.evaluate(() => ({
+      east: document.querySelector('button[aria-label="PayMe 東"]')?.textContent.trim(),
+      south: document.querySelector('button[aria-label="PayMe 南"]')?.textContent.trim(),
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+    }));
+    assert.equal(after.east, "加 PayMe");
+    assert.equal(after.south, "已加 PayMe");
+    assert.equal(after.stored.payme[0], null);
+    assert.equal(after.stored.payme[1], "https://payme.hsbc/eastplayer");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("rename does not reassign PayLinks by name", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await savePayLink(page, "東", "eastplayer");
+    await page.click('button[aria-label="改名 南"]');
+    await page.waitForSelector('input[aria-label="玩家名 南"]');
+    await page.$eval('input[aria-label="玩家名 南"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="玩家名 南"]', "東仔");
+    await clickButton(page, "完成");
+    await page.waitForFunction(() => document.body.innerText.includes("東仔"));
     const after = await page.evaluate(() => ({
+      east: document.querySelector('button[aria-label="PayMe 東"]')?.textContent.trim(),
       renamed: document.querySelector('button[aria-label="PayMe 東仔"]')?.textContent.trim(),
       stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
-      remembered: JSON.parse(localStorage.getItem("gd-mahjong:seat-payme") || "null"),
     }));
-    assert.equal(after.renamed, "已加 PayMe");
-    assert.equal(after.stored.players[0], "東仔");
+    assert.equal(after.east, "已加 PayMe");
+    assert.equal(after.renamed, "加 PayMe");
     assert.equal(after.stored.payme[0], "https://payme.hsbc/eastplayer");
-    assert.equal(after.remembered[0], "https://payme.hsbc/eastplayer");
+    assert.equal(after.stored.payme[1], null);
   } finally {
     await browser.close();
     await server.close();

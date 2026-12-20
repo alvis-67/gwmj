@@ -1,6 +1,8 @@
 (function () {
   var MAX_CHARS = 200;
+  var MAX_SAVED = 20;
   var SEAT_KEY = "gd-mahjong:seat-payme";
+  var SAVED_KEY = "gd-mahjong:payme-links";
   var PREFIX_HOST = "payme.hsbc";
   var HOSTS = {
     "payme.hsbc": true,
@@ -93,40 +95,50 @@
     return canonicalPayme(PREFIX_HOST + "/" + text.replace(/^\/+/, ""));
   }
 
-  function emptySeats() {
-    return [null, null, null, null];
+  function uniqueLinks(input) {
+    var out = [];
+    var seen = {};
+    if (!Array.isArray(input)) return out;
+    for (var i = 0; i < input.length; i += 1) {
+      var link = canonicalPayme(input[i]);
+      if (!link || seen[link]) continue;
+      seen[link] = true;
+      out.push(link);
+      if (out.length >= MAX_SAVED) break;
+    }
+    return out;
   }
 
-  function readSeatPayme() {
+  function readJson(key) {
     try {
-      var raw = localStorage.getItem(SEAT_KEY);
-      return canonicalPaymeList(raw ? JSON.parse(raw) : null);
+      var raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
     } catch (err) {
-      return emptySeats();
+      return null;
     }
   }
 
-  function writeSeatPayme(list) {
-    var next = canonicalPaymeList(list);
+  function migrateSeatMemory() {
+    var seats = readJson(SEAT_KEY);
+    if (!Array.isArray(seats)) return;
+    var saved = uniqueLinks((readJson(SAVED_KEY) || []).concat(seats));
     try {
-      if (next.some(Boolean)) localStorage.setItem(SEAT_KEY, JSON.stringify(next));
-      else localStorage.removeItem(SEAT_KEY);
+      if (saved.length) localStorage.setItem(SAVED_KEY, JSON.stringify(saved));
     } catch (err) {}
-    return next;
   }
 
-  function rememberSeatPayme(index, link) {
-    if (index !== 0 && index !== 1 && index !== 2 && index !== 3) return readSeatPayme();
-    var next = readSeatPayme();
-    next[index] = canonicalPayme(link);
-    return writeSeatPayme(next);
+  function readSavedPaymeLinks() {
+    migrateSeatMemory();
+    return uniqueLinks(readJson(SAVED_KEY) || []);
   }
 
-  function refillPaymeList(current) {
-    var game = canonicalPaymeList(current);
-    var remembered = readSeatPayme();
-    var next = emptySeats();
-    for (var i = 0; i < 4; i += 1) next[i] = game[i] || remembered[i] || null;
+  function rememberPaymeLink(link) {
+    var canon = canonicalPayme(link);
+    if (!canon) return readSavedPaymeLinks();
+    var next = uniqueLinks([canon].concat(readSavedPaymeLinks()));
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(next));
+    } catch (err) {}
     return next;
   }
 
@@ -134,15 +146,14 @@
   root.gwmjPayme = {
     MAX_CHARS: MAX_CHARS,
     SEAT_KEY: SEAT_KEY,
+    SAVED_KEY: SAVED_KEY,
     canonicalPayme: canonicalPayme,
     canonicalPaymeList: canonicalPaymeList,
     hasPayme: hasPayme,
     displayPaymeInput: displayPaymeInput,
     canonicalPaymeInput: canonicalPaymeInput,
     suffixFromCanonical: suffixFromCanonical,
-    readSeatPayme: readSeatPayme,
-    writeSeatPayme: writeSeatPayme,
-    rememberSeatPayme: rememberSeatPayme,
-    refillPaymeList: refillPaymeList,
+    readSavedPaymeLinks: readSavedPaymeLinks,
+    rememberPaymeLink: rememberPaymeLink,
   };
 })();
