@@ -103,6 +103,18 @@
     writeJson(TOKEN_KEY, tokens);
   }
 
+  function forgetLocalId(id) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return readRegistry();
+    var next = readRegistry().filter(function (item) { return item !== canon; });
+    writeJson(REGISTRY_KEY, next);
+    var profiles = readProfiles();
+    delete profiles[canon];
+    writeJson(PROFILE_KEY, profiles);
+    forgetToken(canon);
+    return next;
+  }
+
   function hashPinLocal(pin, salt) {
     var text = salt + ":" + pin;
     var hash = 2166136261;
@@ -322,6 +334,37 @@
     });
   }
 
+  function deleteId(id, pin) {
+    var canon = canonicalPlayerId(id);
+    var canonPin = canonicalPin(pin);
+    if (!canon) return Promise.resolve({ ok: false, error: "ID 只可以用英文字母、數字同底線，最多 16 個字。" });
+    if (!canonPin) return Promise.resolve({ ok: false, error: "請輸入 4 位數字 PIN。" });
+    return syncAvailable().then(function (available) {
+      if (!available) {
+        if (!localPinOk(canon, canonPin)) return { ok: false, error: "PIN 唔啱，未能刪除呢個 ID。" };
+        return { ok: true, id: canon, registry: forgetLocalId(canon) };
+      }
+      return fetchJson("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "delete", id: canon, pin: canonPin }),
+      }).then(function (response) {
+        if (response.res.status === 401) return { ok: false, error: "PIN 唔啱，未能刪除呢個 ID。" };
+        if (response.res.status === 404) {
+          var local = readProfiles()[canon];
+          if (local && local.pinHash && !localPinOk(canon, canonPin)) {
+            return { ok: false, error: "PIN 唔啱，未能刪除呢個 ID。" };
+          }
+          return { ok: true, id: canon, registry: forgetLocalId(canon) };
+        }
+        if (!response.res.ok) return { ok: false, error: "而家刪唔到呢個 ID，請再試。" };
+        return { ok: true, id: canon, registry: forgetLocalId(canon) };
+      });
+    }).catch(function () {
+      return { ok: false, error: "而家刪唔到呢個 ID，請再試。" };
+    });
+  }
+
   function updateProfile(id, profile) {
     var canon = canonicalPlayerId(id);
     if (!canon) return Promise.resolve(null);
@@ -364,6 +407,7 @@
     loadRegistry: loadRegistry,
     lookupId: lookupId,
     claimId: claimId,
+    deleteId: deleteId,
     updateProfile: updateProfile,
     forgetToken: forgetToken,
     localProfile: localProfile,

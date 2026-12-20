@@ -8,7 +8,9 @@ import {
   playerIdAtHand,
   suggestFreeId,
 } from "../lib/player-id.mjs";
-import { claimPlayerId, listPlayerIds, recordsView, saveGameSummary, updatePlayerProfile } from "../lib/records.mjs";
+import { claimPlayerId, deletePlayerId, listPlayerIds, lookupPlayerId, recordsView, saveGameSummary, updatePlayerProfile } from "../lib/records.mjs";
+import { createApi } from "../lib/http.mjs";
+import { mockResponse } from "./support.mjs";
 import { aggregateRecords, currentGameStats, finishedGameSummary } from "../lib/stats.mjs";
 import { openDatabase } from "./support.mjs";
 
@@ -205,5 +207,48 @@ test("starting a new game keeps the finished-game summary for month and year sta
   assert.equal(stored.rows[0].payme, "https://payme.hsbc/alvis");
   assert.equal(String(stored.rows[0].pin_hash).includes("1234"), false);
   assert.equal(view.summaries[0].hands[0].winner, "東");
+  await pool.end();
+});
+
+test("deleting a player ID needs the PIN and leaves past hand records", async () => {
+  const pool = openDatabase();
+  await claimPlayerId(pool, { id: "ALVIS", pin: "1234", nickname: "東仔" });
+  await claimPlayerId(pool, { id: "REX", pin: "5678", nickname: "南" });
+  const summary = finishedGameSummary(canonicalGame(game({
+    playerIds: ["ALVIS", "REX", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 8 },
+    ],
+  })), {
+    id: "g-del",
+    finishedAt: "2026-12-20T04:00:00.000Z",
+    roomCode: "6203",
+  });
+  await saveGameSummary(pool, { summary });
+  await assert.rejects(
+    deletePlayerId(pool, { id: "ALVIS", pin: "0000" }),
+    (err) => err.code === "PIN",
+  );
+  assert.deepEqual(await listPlayerIds(pool), ["ALVIS", "REX"]);
+  const deleted = await deletePlayerId(pool, { id: "alvis", pin: "1234" });
+  assert.equal(deleted.deleted, true);
+  assert.deepEqual(await listPlayerIds(pool), ["REX"]);
+  assert.equal((await lookupPlayerId(pool, "ALVIS")).exists, false);
+  assert.equal((await lookupPlayerId(pool, "REX")).exists, true);
+  const view = await recordsView(pool);
+  assert.equal(view.summaries.length, 1);
+  assert.equal(view.summaries[0].players.some((row) => row.id === "ALVIS"), true);
+  const api = createApi({
+    available: async () => true,
+    db: async () => pool,
+  });
+  const wrong = mockResponse();
+  await api.players({ method: "POST", body: { action: "delete", id: "REX", pin: "0000" } }, wrong);
+  assert.equal(wrong.statusCode, 401);
+  const gone = mockResponse();
+  await api.players({ method: "DELETE", body: { id: "REX", pin: "5678" } }, gone);
+  assert.equal(gone.statusCode, 200);
+  assert.deepEqual(await listPlayerIds(pool), []);
   await pool.end();
 });
