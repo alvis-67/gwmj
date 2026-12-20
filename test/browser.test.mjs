@@ -1484,6 +1484,55 @@ async function lockPlayerId(page, name, id) {
   }, {}, name);
 }
 
+test("PayMe belongs to the player ID across logout and login", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const name = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
+    await page.click(`button[aria-label="玩家 ID ${name}"]`);
+    await page.waitForSelector(`input[aria-label="ID PayMe ${name}"]`);
+    await page.type(`input[aria-label="玩家 ID ${name}"]`, "PAYID");
+    await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+    await page.type(`input[aria-label="ID PayMe ${name}"]`, "payidlink");
+    await clickButton(page, "鎖定 ID");
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => document.body.innerText.includes("ID PAYID"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("已加 PayMe"));
+    let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.payme[0], "https://payme.hsbc/payidlink");
+    await page.click('button[aria-label="玩家 ID 東"]');
+    await clickButton(page, "登出 ID");
+    await clickDialogButton(page, "登出 ID");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("設定 ID"));
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.payme?.[0] || null, null);
+    const profile = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:player-profiles") || "{}"));
+    assert.equal(profile.PAYID.payme, "https://payme.hsbc/payidlink");
+    await lockPlayerId(page, "東", "PAYID");
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.payme[0], "https://payme.hsbc/payidlink");
+    await page.click('button[aria-label="玩家 ID 東"]');
+    await clickButton(page, "登出 ID");
+    await clickDialogButton(page, "登出 ID");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("設定 ID"));
+    await lockPlayerId(page, "東", "OTHERID");
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.playerIds[0], "OTHERID");
+    assert.equal(stored.payme?.[0] || null, null);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();

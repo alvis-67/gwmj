@@ -287,10 +287,10 @@
       if (!available) {
         var exists = Boolean(readProfiles()[canon]);
         if (exists && !localPinOk(canon, canonPin)) return { ok: false, error: "PIN 唔啱，未能載入呢個 ID。" };
-        var saved = saveLocalProfile(canon, profile || localProfile(canon) || {}, exists ? null : canonPin);
+        if (!exists) saveLocalProfile(canon, profile || {}, canonPin);
         var token = localToken(canon) || ("local-" + Math.random().toString(16).slice(2));
         rememberToken(canon, token);
-        return { ok: true, id: canon, existing: exists, token: token, profile: localProfile(canon) || saved };
+        return { ok: true, id: canon, existing: exists, token: token, profile: localProfile(canon) };
       }
       return fetchJson("/api/players", {
         method: "POST",
