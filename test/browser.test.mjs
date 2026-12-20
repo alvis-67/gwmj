@@ -1047,6 +1047,58 @@ test("suffix input and a pasted full PayLink both save the https link", async ()
   }
 });
 
+test("tapping 用 PayMe 畀 copies the amount and still opens the receiver PayLink", async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const context = browser.defaultBrowserContext();
+    await context.overridePermissions(server.url, ["clipboard-read", "clipboard-write"]);
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await savePayLink(page, "東", "eastplayer");
+    await recordSelfDraw(page, "東", "3");
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const link = await page.$eval(".transfer-list a", (anchor) => ({
+      href: anchor.getAttribute("href"),
+      target: anchor.getAttribute("target"),
+      label: anchor.textContent.trim(),
+    }));
+    assert.equal(link.href, "https://payme.hsbc/eastplayer");
+    assert.equal(link.target, "_blank");
+    assert.equal(link.label, "用 PayMe 畀");
+    await page.evaluate(() => {
+      document.querySelector(".transfer-list a")?.addEventListener("click", (event) => {
+        event.preventDefault();
+      }, { once: true });
+    });
+    await page.click(".transfer-list a");
+    await page.waitForFunction(() => document.body.innerText.includes("已複製金額"));
+    const copied = await page.evaluate(async () => navigator.clipboard.readText());
+    assert.equal(copied, "8");
+    assert.equal(copied.includes("$"), false);
+    const stillThere = await page.evaluate(() => ({
+      href: document.querySelector(".transfer-list a")?.getAttribute("href"),
+      copyButton: [...document.querySelectorAll(".transfer-list button")].some((button) => {
+        const text = button.textContent.trim();
+        return text === "複製金額" || text === "已複製金額";
+      }),
+    }));
+    assert.equal(stillThere.href, "https://payme.hsbc/eastplayer");
+    assert.equal(stillThere.copyButton, true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("an old saved game without PayMe still opens", async () => {
   const server = await startApp(null);
   const browser = await launch();
