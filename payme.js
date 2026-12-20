@@ -40,6 +40,12 @@
     return "https://" + host + path;
   }
 
+  function paymeIdentity(value) {
+    var canon = canonicalPayme(value);
+    if (!canon) return null;
+    return canon.replace(/^https:\/\/www\./, "https://");
+  }
+
   function canonicalPaymeList(input) {
     var out = [null, null, null, null];
     if (!Array.isArray(input)) return out;
@@ -148,6 +154,7 @@
     SEAT_KEY: SEAT_KEY,
     SAVED_KEY: SAVED_KEY,
     canonicalPayme: canonicalPayme,
+    paymeIdentity: paymeIdentity,
     canonicalPaymeList: canonicalPaymeList,
     hasPayme: hasPayme,
     displayPaymeInput: displayPaymeInput,

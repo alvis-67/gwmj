@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { canonicalPayme, canonicalPaymeInput, canonicalPaymeList } from "../lib/payme.mjs";
+import { canonicalPayme, canonicalPaymeInput, canonicalPaymeList, paymeIdentity } from "../lib/payme.mjs";
 import { canonicalGame } from "../lib/game-state.mjs";
 
 test("personal PayMe PayLinks are accepted and other URLs are rejected", () => {
@@ -26,6 +26,17 @@ test("personal PayMe PayLinks are accepted and other URLs are rejected", () => {
     null,
     "https://payme.hsbc/d",
   ]);
+});
+
+test("PayMe identity treats https, www, and a trailing slash as the same link", () => {
+  const key = "https://payme.hsbc/eastplayer";
+  assert.equal(paymeIdentity("eastplayer"), null);
+  assert.equal(paymeIdentity("payme.hsbc/eastplayer"), key);
+  assert.equal(paymeIdentity("https://payme.hsbc/eastplayer"), key);
+  assert.equal(paymeIdentity("https://www.payme.hsbc/eastplayer/"), key);
+  assert.equal(paymeIdentity("http://www.payme.hsbc/eastplayer/"), key);
+  assert.equal(paymeIdentity("https://payme.hsbc.com.hk/eastplayer"), "https://payme.hsbc.com.hk/eastplayer");
+  assert.equal(paymeIdentity("https://www.payme.hsbc.com.hk/eastplayer/"), "https://payme.hsbc.com.hk/eastplayer");
 });
 
 test("old games without PayMe still load, and a leaving player keeps their PayLink", () => {
