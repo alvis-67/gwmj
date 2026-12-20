@@ -1,0 +1,329 @@
+(function () {
+  var LOCAL_KEY = "gd-mahjong:records";
+
+  function canonicalPlayerId(value) {
+    return window.gwmjPlayerIds ? window.gwmjPlayerIds.canonicalPlayerId(value) : null;
+  }
+
+  function seatPlayerId(game, seat) {
+    return canonicalPlayerId(game && game.playerIds && game.playerIds[seat]);
+  }
+
+  function playerIdAtHand(game, seat, handIndex) {
+    var subs = (game && Array.isArray(game.substitutions) ? game.substitutions : [])
+      .filter(function (sub) { return sub.seat === seat; })
+      .sort(function (a, b) { return a.at - b.at; });
+    for (var i = 0; i < subs.length; i += 1) {
+      if (handIndex < subs[i].at) return canonicalPlayerId(subs[i].leftId);
+    }
+    return seatPlayerId(game, seat);
+  }
+
+  function nicknameAtHand(game, seat, handIndex) {
+    var subs = (game && Array.isArray(game.substitutions) ? game.substitutions : [])
+      .filter(function (sub) { return sub.seat === seat; })
+      .sort(function (a, b) { return a.at - b.at; });
+    for (var i = 0; i < subs.length; i += 1) {
+      if (handIndex < subs[i].at) return subs[i].left;
+    }
+    return (game && game.players && game.players[seat]) || "";
+  }
+
+  function emptyRow(id, nickname) {
+    return { id: id || null, nickname: nickname || "", wins: 0, fan8: 0, fan10: 0, money: 0 };
+  }
+
+  function rowKey(id, seat, from, nickname) {
+    return id ? "id:" + id : "nick:" + seat + ":" + from + ":" + (nickname || "");
+  }
+
+  function tenuresOf(game) {
+    var tenures = [];
+    var subs = game && Array.isArray(game.substitutions) ? game.substitutions : [];
+    var handCount = game && game.hands ? game.hands.length : 0;
+    for (var seat = 0; seat < 4; seat += 1) {
+      var seatSubs = subs.filter(function (sub) { return sub.seat === seat; })
+        .sort(function (a, b) { return a.at - b.at; });
+      var from = 0;
+      for (var i = 0; i < seatSubs.length; i += 1) {
+        tenures.push({
+          seat: seat,
+          from: from,
+          to: seatSubs[i].at,
+          id: canonicalPlayerId(seatSubs[i].leftId),
+          nickname: seatSubs[i].left || "",
+        });
+        from = seatSubs[i].at;
+      }
+      tenures.push({
+        seat: seat,
+        from: from,
+        to: handCount,
+        id: seatPlayerId(game, seat),
+        nickname: (game.players && game.players[seat]) || "",
+      });
+    }
+    return tenures;
+  }
+
+  function scoreDeltas(game, hand) {
+    if (!hand || hand.kind === "draw") return [0, 0, 0, 0];
+    try {
+      if (typeof window.gwmjHandDeltas === "function") {
+        return window.gwmjHandDeltas(game, hand);
+      }
+      if (game.ruleId === "mainland" && window.gwmjScoreMainland) {
+        return window.gwmjScoreMainland({
+          stakeId: game.stakeId,
+          kind: hand.kind,
+          winnerId: hand.winnerId,
+          winBy: hand.winBy,
+          discarderId: hand.discarderId,
+          playerId: hand.playerId,
+          kongBy: hand.kongBy,
+        }).deltas;
+      }
+      if (window.gwmjScoreGuangdong) {
+        return window.gwmjScoreGuangdong({
+          stakeId: game.stakeId,
+          cap: game.cap,
+          winnerId: hand.winnerId,
+          winBy: hand.winBy,
+          discarderId: hand.discarderId,
+          declaredFan: hand.declaredFan,
+        }).deltas;
+      }
+      return [0, 0, 0, 0];
+    } catch (err) {
+      return [0, 0, 0, 0];
+    }
+  }
+
+  function currentGameStats(game) {
+    var rows = {};
+    var tenures = tenuresOf(game || {});
+    var hands = (game && game.hands) || [];
+    for (var t = 0; t < tenures.length; t += 1) {
+      var tenure = tenures[t];
+      var amount = 0;
+      for (var i = tenure.from; i < tenure.to && i < hands.length; i += 1) {
+        amount += scoreDeltas(game, hands[i])[tenure.seat];
+      }
+      var key = rowKey(tenure.id, tenure.seat, tenure.from, tenure.nickname);
+      var row = rows[key] || emptyRow(tenure.id, tenure.nickname);
+      row.nickname = tenure.nickname || row.nickname;
+      row.money += amount;
+      rows[key] = row;
+    }
+    var guangdong = !game || game.ruleId !== "mainland";
+    for (var h = 0; h < hands.length; h += 1) {
+      var hand = hands[h];
+      if (!hand || hand.kind !== "win") continue;
+      var seat = hand.winnerId;
+      var id = playerIdAtHand(game, seat, h);
+      var nickname = nicknameAtHand(game, seat, h);
+      var cover = null;
+      for (var c = 0; c < tenures.length; c += 1) {
+        if (tenures[c].seat === seat && h >= tenures[c].from && h < tenures[c].to) cover = tenures[c];
+      }
+      var winKey = rowKey(id, seat, cover ? cover.from : 0, nickname);
+      var winRow = rows[winKey] || emptyRow(id, nickname);
+      winRow.nickname = nickname || winRow.nickname;
+      winRow.wins += 1;
+      if (guangdong && Number.isInteger(hand.declaredFan)) {
+        if (hand.declaredFan === 8) winRow.fan8 += 1;
+        if (hand.declaredFan === 10) winRow.fan10 += 1;
+      }
+      rows[winKey] = winRow;
+    }
+    var list = Object.keys(rows).map(function (key) { return rows[key]; });
+    list.sort(function (a, b) {
+      if (a.id && b.id) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      if (a.id) return -1;
+      if (b.id) return 1;
+      return String(a.nickname).localeCompare(String(b.nickname), "zh-Hant");
+    });
+    return { ruleId: game && game.ruleId === "mainland" ? "mainland" : "guangdong", players: list };
+  }
+
+  function finishedGameSummary(game, extras) {
+    extras = extras || {};
+    var stats = currentGameStats(game);
+    var finishedAt = extras.finishedAt || new Date().toISOString();
+    return {
+      id: extras.id || ("game-" + finishedAt + "-" + Math.random().toString(36).slice(2, 8)),
+      finishedAt: finishedAt,
+      roomCode: extras.roomCode || null,
+      ruleId: stats.ruleId,
+      players: stats.players.map(function (row) {
+        return {
+          id: row.id,
+          nickname: row.nickname,
+          wins: row.wins,
+          fan8: row.fan8,
+          fan10: row.fan10,
+          money: row.money,
+        };
+      }),
+    };
+  }
+
+  function readLocalRecords() {
+    try {
+      var raw = localStorage.getItem(LOCAL_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function writeLocalRecords(list) {
+    try {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
+    } catch (err) {}
+  }
+
+  function rememberSummary(summary) {
+    var list = readLocalRecords().filter(function (item) { return item && item.id !== summary.id; });
+    list.unshift(summary);
+    writeLocalRecords(list);
+    return list;
+  }
+
+  function periodKey(iso, grain) {
+    var date = new Date(iso);
+    if (isNaN(date.getTime())) return null;
+    var year = date.getUTCFullYear();
+    var month = String(date.getUTCMonth() + 1).padStart(2, "0");
+    return grain === "year" ? String(year) : year + "-" + month;
+  }
+
+  function aggregateRecords(summaries, grain) {
+    var groups = {};
+    for (var i = 0; i < (summaries || []).length; i += 1) {
+      var summary = summaries[i];
+      var key = periodKey(summary.finishedAt, grain);
+      if (!key) continue;
+      var bucket = groups[key] || { period: key, players: {} };
+      var players = summary.players || [];
+      for (var p = 0; p < players.length; p += 1) {
+        var id = canonicalPlayerId(players[p].id);
+        if (!id) continue;
+        var row = bucket.players[id] || {
+          id: id,
+          nickname: players[p].nickname || "",
+          games: 0,
+          wins: 0,
+          fan8: 0,
+          fan10: 0,
+          money: 0,
+        };
+        row.nickname = players[p].nickname || row.nickname;
+        row.games += 1;
+        row.wins += Number(players[p].wins) || 0;
+        row.fan8 += Number(players[p].fan8) || 0;
+        row.fan10 += Number(players[p].fan10) || 0;
+        row.money += Number(players[p].money) || 0;
+        bucket.players[id] = row;
+      }
+      groups[key] = bucket;
+    }
+    return Object.keys(groups).sort().reverse().map(function (period) {
+      var bucket = groups[period];
+      return {
+        period: period,
+        players: Object.keys(bucket.players).sort().map(function (id) { return bucket.players[id]; }),
+      };
+    });
+  }
+
+  function fetchJson(url, options) {
+    return fetch(url, options || {}).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        return { res: res, body: body };
+      });
+    });
+  }
+
+  var savingKey = "";
+
+  function saveFinishedGame(game, extras) {
+    if (!game || !Array.isArray(game.hands) || game.hands.length === 0) {
+      return Promise.resolve(null);
+    }
+    var key = JSON.stringify({
+      hands: game.hands,
+      players: game.players,
+      playerIds: game.playerIds || null,
+      substitutions: game.substitutions || [],
+    });
+    if (savingKey === key) return Promise.resolve(null);
+    savingKey = key;
+    var summary = finishedGameSummary(game, extras);
+    rememberSummary(summary);
+    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
+      if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) return summary;
+      return fetchJson("/api/records", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ summary: summary, game: game, roomCode: extras && extras.roomCode }),
+      }).then(function () {
+        return summary;
+      });
+    }).catch(function () {
+      return summary;
+    });
+  }
+
+  function loadRecords() {
+    var local = readLocalRecords();
+    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
+      if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) {
+        return {
+          summaries: local,
+          months: aggregateRecords(local, "month"),
+          years: aggregateRecords(local, "year"),
+        };
+      }
+      return fetchJson("/api/records").then(function (response) {
+        if (!response.res.ok) {
+          return {
+            summaries: local,
+            months: aggregateRecords(local, "month"),
+            years: aggregateRecords(local, "year"),
+          };
+        }
+        var remote = Array.isArray(response.body.summaries) ? response.body.summaries : [];
+        var merged = remote.slice();
+        var seen = {};
+        for (var i = 0; i < remote.length; i += 1) seen[remote[i].id] = true;
+        for (var j = 0; j < local.length; j += 1) {
+          if (!seen[local[j].id]) merged.push(local[j]);
+        }
+        return {
+          summaries: merged,
+          months: aggregateRecords(merged, "month"),
+          years: aggregateRecords(merged, "year"),
+        };
+      });
+    }).catch(function () {
+      return {
+        summaries: local,
+        months: aggregateRecords(local, "month"),
+        years: aggregateRecords(local, "year"),
+      };
+    });
+  }
+
+  var root = typeof window === "undefined" ? globalThis : window;
+  root.gwmjRecords = {
+    LOCAL_KEY: LOCAL_KEY,
+    currentGameStats: currentGameStats,
+    finishedGameSummary: finishedGameSummary,
+    aggregateRecords: aggregateRecords,
+    readLocalRecords: readLocalRecords,
+    saveFinishedGame: saveFinishedGame,
+    loadRecords: loadRecords,
+  };
+})();

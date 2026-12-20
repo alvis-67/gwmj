@@ -1431,3 +1431,241 @@ test("editing an occupied seat asks first, cancel keeps the old data, confirm ap
     await server.close();
   }
 });
+
+async function openIdSheet(page, name) {
+  const alreadyOpen = await page.$(`input[aria-label="玩家 ID ${name}"]`);
+  if (!alreadyOpen) {
+    await page.$eval(`button[aria-label="玩家 ID ${name}"]`, (button) => button.click());
+  }
+  await page.waitForSelector(`input[aria-label="玩家 ID ${name}"]`);
+}
+
+async function lockPlayerId(page, name, id) {
+  await openIdSheet(page, name);
+  await page.$eval(`input[aria-label="玩家 ID ${name}"]`, (input) => {
+    input.value = "";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.type(`input[aria-label="玩家 ID ${name}"]`, id);
+  await clickButton(page, "鎖定 ID");
+  await page.waitForFunction((text) => document.body.innerText.includes(text), {}, `ID 係 ${id.toUpperCase()}，之後唔可以改，確定？`);
+  await clickButton(page, "確定");
+  await page.waitForFunction((lockedId) => document.body.innerText.includes(lockedId), {}, id.toUpperCase());
+}
+
+test("player can choose an ID, confirmation is required, and a confirmed ID cannot be changed", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await openIdSheet(page, "東");
+    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await clickButton(page, "鎖定 ID");
+    await page.waitForFunction(() => document.body.innerText.includes("ID 係 ALVIS，之後唔可以改，確定？"));
+    await clickButton(page, "取消");
+    let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.playerIds, undefined);
+    await lockPlayerId(page, "東", "ALVIS");
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.playerIds[0], "ALVIS");
+    assert.equal(stored.idLocked[0], true);
+    await page.click('button[aria-label="玩家 ID 東"]');
+    await page.waitForFunction(() => document.body.innerText.includes("呢個 ID 已經鎖定，唔可以改。"));
+    await clickButton(page, "關閉");
+    await page.click('button[aria-label="改名 東"]');
+    await page.waitForSelector('input[aria-label="玩家名 東"]');
+    await page.$eval('input[aria-label="玩家名 東"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="玩家名 東"]', "東仔");
+    await clickButton(page, "完成");
+    await confirmSeatReplaceIfAsked(page);
+    await page.waitForFunction(() => document.body.innerText.includes("東仔"));
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.players[0], "東仔");
+    assert.equal(stored.playerIds[0], "ALVIS");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("duplicate ID is rejected and 換人 does not give the old ID history to the new player", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await lockPlayerId(page, "東", "ALVIS");
+    await openIdSheet(page, "南");
+    await page.type('input[aria-label="玩家 ID 南"]', "ALVIS");
+    await clickButton(page, "鎖定 ID");
+    await page.waitForFunction(() => document.body.innerText.includes("呢個 ID 已經係東位"));
+    await clickButton(page, "關閉");
+    await lockPlayerId(page, "南", "MING");
+    await lockPlayerId(page, "西", "SAI");
+    await lockPlayerId(page, "北", "BAK");
+    await recordSelfDraw(page, "東", "8");
+    await page.waitForFunction(() => document.body.innerText.includes("今場 ID 統計"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("ALVIS"), true);
+    assert.equal(text.includes("食糊 1"), true);
+    assert.equal(text.includes("8番 1"), true);
+
+    await page.click('button[aria-label="換人 東"]');
+    await page.waitForSelector('input[aria-label="新玩家名"]');
+    await page.type('input[aria-label="新玩家名"]', "阿明");
+    await page.type('input[aria-label="新玩家 ID"]', "ALVIS");
+    await page.evaluate(() => {
+      const form = [...document.querySelectorAll(".rename-form")].at(-1);
+      const button = [...(form?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "換人");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("換人要用另一個 ID"));
+    await page.$eval('input[aria-label="新玩家 ID"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="新玩家 ID"]', "MING2");
+    await page.evaluate(() => {
+      const form = [...document.querySelectorAll(".rename-form")].at(-1);
+      const button = [...(form?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "換人");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("ID 係 MING2，之後唔可以改，確定？"));
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => document.body.innerText.includes("阿明"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.playerIds[0], "MING2");
+    assert.equal(stored.substitutions[0].leftId, "ALVIS");
+    text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("ALVIS · 東"), true);
+    const stats = await page.evaluate(() => window.gwmjRecords.currentGameStats(JSON.parse(localStorage.getItem("gd-mahjong:v1"))));
+    assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
+    assert.equal(stats.players.find((row) => row.id === "MING2").wins, 0);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("current-game stats count declared 10番 even when the table is capped at 8", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await lockPlayerId(page, "東", "ALVIS");
+    await recordGuangdongWin(page, { winner: "東", winBy: "包自摸", discarder: "南", fan: "10" });
+    await page.waitForFunction(() => document.body.innerText.includes("10番 1"));
+    const text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("ALVIS"), true);
+    assert.equal(text.includes("食糊 1"), true);
+    await clickButton(page, "流局");
+    await clickButton(page, "記低");
+    await page.waitForFunction(() => document.body.innerText.includes("流局"));
+    const stats = await page.evaluate(() => window.gwmjRecords.currentGameStats(JSON.parse(localStorage.getItem("gd-mahjong:v1"))));
+    assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
+    assert.equal(stats.players.find((row) => row.id === "ALVIS").fan10, 1);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("starting a new game keeps the finished-game summary for month and year stats", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await lockPlayerId(page, "東", "ALVIS");
+    await recordSelfDraw(page, "東", "3");
+    await clickButton(page, "新開一場");
+    await clickButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.hands.length, 0);
+    assert.equal(stored.playerIds[0], "ALVIS");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await clickButton(page, "長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("長期紀錄"));
+    await page.waitForFunction(() => document.body.innerText.includes("ALVIS"));
+    const records = await page.evaluate(() => window.gwmjRecords.loadRecords());
+    assert.equal(records.months.length >= 1, true);
+    assert.equal(records.years.length >= 1, true);
+    assert.equal(records.months[0].players.some((row) => row.id === "ALVIS" && row.wins === 1), true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("old games without IDs still load and can set an ID later", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.evaluate(() => {
+      localStorage.setItem("gd-mahjong:v1", JSON.stringify({
+        version: 1,
+        players: ["東", "南", "西", "北"],
+        cap: 8,
+        stakeId: "256",
+        started: true,
+        hands: [{ id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 3 }],
+        substitutions: [],
+      }));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"));
+    const before = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(before.playerIds, undefined);
+    await lockPlayerId(page, "東", "ALVIS");
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(after.playerIds[0], "ALVIS");
+    assert.equal(after.hands[0].declaredFan, 3);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
