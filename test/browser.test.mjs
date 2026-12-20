@@ -1484,6 +1484,55 @@ async function lockPlayerId(page, name, id) {
   }, {}, name);
 }
 
+test("logged-in ID PayMe sheet hides other people's saved links", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.evaluate(() => {
+      localStorage.setItem("gd-mahjong:payme-links", JSON.stringify([
+        "https://payme.hsbc/alvisyau",
+        "https://payme.hsbc/Rexho1985",
+      ]));
+    });
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.click('button[aria-label^="玩家 ID "]');
+    await page.waitForSelector('input[aria-label^="ID PayMe "]');
+    let sheet = await page.evaluate(() => document.body.innerText);
+    assert.equal(sheet.includes("https://payme.hsbc/Rexho1985"), false);
+    assert.equal(sheet.includes("呢部手機儲過嘅 PayLink"), false);
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "關閉")?.click());
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await page.click('button[aria-label="PayMe 南"]');
+    await page.waitForSelector('button[aria-label="揀 PayLink https://payme.hsbc/Rexho1985"]');
+    await page.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "關閉")?.click());
+    await page.click('button[aria-label="玩家 ID 東"]');
+    await page.waitForSelector('input[aria-label="玩家 ID 東"]');
+    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await page.type('input[aria-label="PIN 東"]', "1234");
+    await page.type('input[aria-label="ID PayMe 東"]', "alvisyau");
+    await clickButton(page, "鎖定 ID");
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("睇 ID"));
+    await page.click('button[aria-label="PayMe 東"]');
+    await page.waitForSelector(".payme-form");
+    sheet = await page.evaluate(() => document.body.innerText);
+    assert.equal(sheet.includes("https://payme.hsbc/alvisyau"), true);
+    assert.equal(sheet.includes("https://payme.hsbc/Rexho1985"), false);
+    assert.equal(sheet.includes("呢部手機儲過嘅 PayLink"), false);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("PayMe belongs to the player ID across logout and login", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
