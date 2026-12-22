@@ -58,6 +58,8 @@ const staticFiles = new Map([
   ["/stats.js", "stats.js"],
   ["/jackpot.js", "jackpot.js"],
   ["/banner.png", "banner.png"],
+  ["/apple-touch-icon.png", "apple-touch-icon.png"],
+  ["/favicon.png", "favicon.png"],
 ]);
 
 export async function startApp(pool) {
