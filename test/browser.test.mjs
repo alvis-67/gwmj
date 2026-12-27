@@ -2893,3 +2893,188 @@ test("Jackpot 紀錄 and 統計 show the newest 3 hands until the list is scroll
     await server.close();
   }
 });
+
+async function controlState(page, label) {
+  return page.evaluate((text) => {
+    const buttons = [...document.querySelectorAll("button")].filter((button) => button.textContent.trim() === text);
+    return {
+      count: buttons.length,
+      disabled: buttons.length > 0 && buttons.every((button) => button.disabled),
+    };
+  }, label);
+}
+
+test("after 今場打完, 改正, 刪除, and 流局 stay gray until 新開一場", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await recordGuangdongWin(page, { winner: "東", winBy: "自摸", fan: "3" });
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
+    assert.equal((await controlState(page, "流局")).disabled, false);
+    assert.equal((await controlState(page, "改正")).disabled, false);
+    assert.equal((await controlState(page, "刪除")).disabled, false);
+    assert.equal((await controlState(page, "新開一場")).disabled, false);
+
+    await clickButton(page, "結算");
+    await clickButton(page, "今場打完");
+    await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
+    await page.waitForFunction(() => {
+      const button = [...document.querySelectorAll(".sheet button")].find((el) => el.textContent.trim() === "今場打完");
+      return Boolean(button && button.disabled);
+    });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(saved.sessionSaved, true);
+    assert.equal(saved.hands.length, 1);
+    await clickButton(page, "關閉");
+    await page.waitForFunction(() => {
+      const draw = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "流局");
+      return Boolean(draw && draw.disabled);
+    });
+    assert.equal((await controlState(page, "流局")).disabled, true);
+    assert.equal((await controlState(page, "改正")).disabled, true);
+    assert.equal((await controlState(page, "刪除")).disabled, true);
+    assert.equal((await controlState(page, "新開一場")).disabled, false);
+    assert.equal((await controlState(page, "記一手")).disabled, false);
+
+    await clickButton(page, "結算");
+    const settleLocked = await page.evaluate(() => {
+      const button = [...document.querySelectorAll(".sheet button")].find((el) => el.textContent.trim() === "今場打完");
+      return Boolean(button && button.disabled);
+    });
+    assert.equal(settleLocked, true);
+    await clickButton(page, "關閉");
+
+    await clickButton(page, "新開一場");
+    await clickButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const afterReset = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(afterReset.sessionSaved, undefined);
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await recordGuangdongWin(page, { winner: "南", winBy: "自摸", fan: "4" });
+    assert.equal((await controlState(page, "流局")).disabled, false);
+    assert.equal((await controlState(page, "改正")).disabled, false);
+    assert.equal((await controlState(page, "刪除")).disabled, false);
+    await clickButton(page, "結算");
+    const nextSession = await page.evaluate(() => {
+      const button = [...document.querySelectorAll(".sheet button")].find((el) => el.textContent.trim() === "今場打完");
+      return Boolean(button && !button.disabled);
+    });
+    assert.equal(nextSession, true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("shared room locks 今場打完, 改正, 刪除, and 流局 on every phone", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+    await host.goto(server.url, { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room=") && Boolean(document.querySelector("img.site-banner")));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
+    await guest.waitForFunction(() => location.search.includes("room="), { timeout: 8000 });
+    await clickButton(host, "開始計分");
+    await host.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await guest.waitForFunction(() => document.body.innerText.includes("記一手"), { timeout: 8000 });
+    await recordGuangdongWin(host, { winner: "東", winBy: "自摸", fan: "3" });
+    await guest.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"), { timeout: 8000 });
+
+    await clickButton(host, "結算");
+    await clickButton(host, "今場打完");
+    await host.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
+    await clickButton(host, "關閉");
+    await guest.waitForFunction(() => {
+      const draw = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "流局");
+      const edit = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "改正");
+      const remove = [...document.querySelectorAll("button")].find((el) => el.textContent.trim() === "刪除");
+      return Boolean(draw?.disabled && edit?.disabled && remove?.disabled);
+    }, { timeout: 8000 });
+    await clickButton(guest, "結算");
+    await guest.waitForFunction(() => {
+      const button = [...document.querySelectorAll(".sheet button")].find((el) => el.textContent.trim() === "今場打完");
+      return Boolean(button && button.disabled);
+    });
+    const guestState = await guest.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(guestState.sessionSaved, true);
+    assert.equal((await controlState(guest, "新開一場")).disabled, false);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainland(page, "明槓", "東", "南");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
+    await recordMainland(page, "暗槓", "東");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 2);
+    await recordMainland(page, "補槓", "東");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 3);
+    await lockPlayerId(page, "東", "ALVIS");
+    await clickButton(page, "結算");
+    await clickButton(page, "今場打完");
+    await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
+    await clickButton(page, "關閉");
+    await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
+    await clickButton(page, "睇長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
+    const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
+    const guangdongText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
+    assert.equal(mainlandText.includes("明槓 1 · 暗槓 1 · 補槓 1"), true);
+    assert.equal(guangdongText.includes("明槓"), false);
+    const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVIS"));
+    assert.equal(records.byRule.mainland.lifetime.exposedKongs, 1);
+    assert.equal(records.byRule.mainland.lifetime.concealedKongs, 1);
+    assert.equal(records.byRule.mainland.lifetime.addedKongs, 1);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});

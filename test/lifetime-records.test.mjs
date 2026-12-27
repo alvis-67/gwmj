@@ -118,6 +118,13 @@ test("mainland lifetime stats keep wins, losses, and kong money without inventin
   assert.equal(alvis.selfDrawLosses, 0);
   assert.equal(alvis.money, summary.players.find((row) => row.id === "ALVIS").money);
   assert.equal(alvis.money < 0, true);
+  assert.equal(alvis.exposedKongs, 0);
+  assert.equal(alvis.concealedKongs, 0);
+  assert.equal(alvis.addedKongs, 0);
+  const ming = playerLifetimeStats([summary], "MING");
+  assert.equal(ming.concealedKongs, 1);
+  assert.equal(ming.exposedKongs, 0);
+  assert.equal(ming.addedKongs, 0);
 });
 
 test("hands after an ID leaves are not counted as that ID's later losses", () => {
