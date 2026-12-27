@@ -579,6 +579,63 @@
     return Boolean(leftFirst) && leftFirst === rightFirst;
   }
 
+  function summaryListed(list, summary) {
+    if (!summary) return false;
+    for (var i = 0; i < (list || []).length; i += 1) {
+      if (!list[i]) continue;
+      if (summary.id && list[i].id === summary.id) return true;
+      if (sameSavedSession(list[i], summary)) return true;
+    }
+    return false;
+  }
+
+  function uniqueSummaries(list) {
+    var unique = [];
+    for (var i = 0; i < (list || []).length; i += 1) {
+      if (list[i] && !summaryListed(unique, list[i])) unique.push(list[i]);
+    }
+    return unique;
+  }
+
+  function matchingRemoteSummary(remote, summary) {
+    for (var i = 0; i < (remote || []).length; i += 1) {
+      if (!remote[i] || !summary) continue;
+      if (summary.id && remote[i].id === summary.id) return remote[i];
+      if (sameSavedSession(remote[i], summary)) return remote[i];
+    }
+    return null;
+  }
+
+  function mergeRemoteAndLocal(remote, local) {
+    var merged = uniqueSummaries(remote);
+    var extras = [];
+    for (var i = 0; i < (local || []).length; i += 1) {
+      if (local[i] && !summaryListed(merged, local[i])) extras.push(local[i]);
+    }
+    return merged.concat(uniqueSummaries(extras));
+  }
+
+  function sameRecordList(left, right) {
+    if ((left || []).length !== (right || []).length) return false;
+    for (var i = 0; i < left.length; i += 1) {
+      if (!left[i] || !right[i] || left[i].id !== right[i].id) return false;
+    }
+    return true;
+  }
+
+  function reconcileLocalRecords(remote) {
+    var local = readLocalRecords();
+    var next = [];
+    var remoteList = Array.isArray(remote) ? uniqueSummaries(remote) : [];
+    for (var i = 0; i < local.length; i += 1) {
+      if (!local[i]) continue;
+      var kept = matchingRemoteSummary(remoteList, local[i]) || local[i];
+      if (!summaryListed(next, kept)) next.push(kept);
+    }
+    if (!sameRecordList(local, next)) writeLocalRecords(next);
+    return next;
+  }
+
   function currentRoomCode(explicit) {
     if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
     try {
@@ -676,31 +733,27 @@
     });
   }
 
+  function localRecordsView(local) {
+    var summaries = uniqueSummaries(local);
+    return withRuleSplit({
+      summaries: summaries,
+      months: aggregateRecords(summaries, "month"),
+      years: aggregateRecords(summaries, "year"),
+    });
+  }
+
   function loadRecords() {
-    var local = readLocalRecords();
     return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
       if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) {
-        return withRuleSplit({
-          summaries: local,
-          months: aggregateRecords(local, "month"),
-          years: aggregateRecords(local, "year"),
-        });
+        return localRecordsView(reconcileLocalRecords([]));
       }
       return fetchJson("/api/records").then(function (response) {
         if (!response.res.ok) {
-          return withRuleSplit({
-            summaries: local,
-            months: aggregateRecords(local, "month"),
-            years: aggregateRecords(local, "year"),
-          });
+          return localRecordsView(reconcileLocalRecords([]));
         }
         var remote = Array.isArray(response.body.summaries) ? response.body.summaries : [];
-        var merged = remote.slice();
-        var seen = {};
-        for (var i = 0; i < remote.length; i += 1) seen[remote[i].id] = true;
-        for (var j = 0; j < local.length; j += 1) {
-          if (!seen[local[j].id]) merged.push(local[j]);
-        }
+        var keptLocal = reconcileLocalRecords(remote);
+        var merged = mergeRemoteAndLocal(remote, keptLocal);
         return withRuleSplit({
           summaries: merged,
           months: aggregateRecords(merged, "month"),
@@ -708,11 +761,7 @@
         });
       });
     }).catch(function () {
-      return withRuleSplit({
-        summaries: local,
-        months: aggregateRecords(local, "month"),
-        years: aggregateRecords(local, "year"),
-      });
+      return localRecordsView(reconcileLocalRecords([]));
     });
   }
 
@@ -754,7 +803,7 @@
     var empty = { empty: true, metric: "shared-session-money", tieBreak: "id-asc", rows: [] };
     if (!wanted) return empty;
     var shared = [];
-    var list = summaries || [];
+    var list = uniqueSummaries(summaries || []);
     for (var i = 0; i < list.length; i += 1) {
       if (idsInSummary(list[i]).indexOf(wanted) !== -1) shared.push(list[i]);
     }
