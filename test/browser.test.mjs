@@ -1956,6 +1956,102 @@ function documentHasFan(text) {
   return text.includes("8番") || text.includes("9番") || text.includes("10番");
 }
 
+test("今場打完 saves the session without clearing hands, and 新開一場 does not duplicate it", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await clickButton(page, "記一手");
+    await page.waitForSelector(".sheet");
+    await page.$eval('.sheet button[aria-label="東"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="自摸"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="3番"]', (button) => button.click());
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
+    const playButtons = await page.evaluate(() => [...document.querySelectorAll("button")].map((button) => button.textContent.trim()));
+    assert.equal(playButtons.includes("新開一場"), true);
+    await clickButton(page, "結算");
+    await page.waitForSelector(".sheet-footer");
+    const settleButtons = await page.evaluate(() => [...document.querySelectorAll(".sheet button")].map((button) => button.textContent.trim()));
+    assert.equal(settleButtons.includes("今場打完"), true);
+    assert.equal(settleButtons.at(-1), "今場打完");
+    await clickButton(page, "今場打完");
+    await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
+    const afterSave = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(afterSave.hands.length, 1);
+    assert.equal(afterSave.started, true);
+    const firstRecords = await page.evaluate(() => window.gwmjRecords.loadRecords());
+    assert.equal(firstRecords.summaries.length, 1);
+    await clickButton(page, "關閉");
+    await clickButton(page, "新開一場");
+    await clickButton(page, "清晒重開");
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const afterReset = await page.evaluate(() => ({
+      game: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+      records: JSON.parse(localStorage.getItem("gd-mahjong:records") || "[]"),
+    }));
+    assert.equal(afterReset.game.hands.length, 0);
+    assert.equal(afterReset.records.length, 1);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("今場打完 reports failure and keeps the session when upload fails", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await clickButton(page, "記一手");
+    await page.waitForSelector(".sheet");
+    await page.$eval('.sheet button[aria-label="東"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="自摸"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="3番"]', (button) => button.click());
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
+    await page.setRequestInterception(true);
+    page.on("request", (request) => {
+      if (request.url().includes("/api/records") && request.method() === "POST") {
+        request.respond({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "server" }) });
+        return;
+      }
+      request.continue();
+    });
+    await clickButton(page, "結算");
+    await clickButton(page, "今場打完");
+    await page.waitForFunction(() => document.body.innerText.includes("儲存失敗，今場未有清走"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(stored.hands.length, 1);
+    assert.equal(stored.started, true);
+    const records = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:records") || "[]"));
+    assert.equal(records.length, 0);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
 test("starting a new game keeps the finished-game summary for month and year stats", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);
@@ -1971,7 +2067,13 @@ test("starting a new game keeps the finished-game summary for month and year sta
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
     await lockPlayerId(page, "東", "ALVIS");
-    await recordSelfDraw(page, "東", "3");
+    await clickButton(page, "記一手");
+    await page.waitForSelector(".sheet");
+    await page.$eval('.sheet button[aria-label="東"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="自摸"]', (button) => button.click());
+    await page.$eval('.sheet button[aria-label="3番"]', (button) => button.click());
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
     await clickButton(page, "新開一場");
     await clickButton(page, "清晒重開");
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));

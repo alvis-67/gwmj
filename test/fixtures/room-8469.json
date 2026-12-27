@@ -1,0 +1,920 @@
+{
+  "hands": [
+    {
+      "id": "cc4be11f-6085-4405-8a1e-6d470252bbe1",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 3
+    },
+    {
+      "id": "17c8d784-46b2-49f3-b0d8-252829622a3e",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "9ebcaa08-d15f-4b63-b281-9efe94308455",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "80c6df65-c1a7-4205-90da-67daea225f87",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "643d559a-d1ae-4674-9167-ab58664499e8",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "c9ab372e-5ed1-4e20-a60e-c58cc34a97c5",
+      "kind": "kong",
+      "kongBy": "concealed",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "086b56ec-ab7c-42c3-bb4d-6d8a1d46f189",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "9e6c2ef0-35d0-4e7f-b949-ccbddef07306",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "58fa2eff-6d37-4f16-86f0-a66cb3c8063f",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 3
+    },
+    {
+      "id": "248c59de-c580-4578-9ac4-4092e243448e",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "c34b3801-0600-466f-a590-de8f017159bf",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "da174bb1-e551-4e28-bd1f-4387dadd061a",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "a844aa7b-e755-48c0-9751-853da30fc7eb",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 2
+    },
+    {
+      "id": "4ca360a4-e422-4bc6-a034-b592e0a7d0f3",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "f2f5cfc4-2baa-4c65-acf0-a78671f7a283",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "1eb89aa1-b68b-439d-a94c-632649d0389a",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "f23c501c-bbf5-438f-a044-67f2916d126c",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "47bfaa1a-23ee-4151-bdf1-15f67eb61b30",
+      "kind": "draw"
+    },
+    {
+      "id": "8cdeb50c-a728-4928-b9ee-83266020a957",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "764c9d8d-c7e8-4351-be51-42a65917ef0b",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "2bdfbb84-f98d-4f50-82b5-00fad1697961",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "2c74ed0c-3496-4470-a39c-41128da5d22a",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "2d61a087-2b2a-42d7-8104-7d2f42a0c0ff",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "d5fbcff9-660d-4496-85d7-bc6336cb713b",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "b1a99b49-047c-4c29-9b25-8f58d82826c5",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "fe3fa0c4-2114-4ca5-acad-862edb71fba0",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 3,
+      "discarderId": 1
+    },
+    {
+      "id": "95e26ac3-56fb-4400-9016-5badbf803c16",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "cb9cccfd-a263-44f7-9836-a2f53f7df0e4",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "b223cd6b-8b89-458c-b269-3800d16f6b45",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "0e4b2cae-d97a-442d-bc0b-3c66b0dc4d63",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "d17c1d1d-aa5f-4726-82f1-9dae566a96bc",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "f9572af0-ae8e-47f5-b0f6-efa475e26507",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "ab788abe-5259-40e2-8225-a702e477e883",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "00447d07-6b0a-4d24-bc80-e01ede6d5993",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 1
+    },
+    {
+      "id": "974c24f1-9ec4-4ca9-8f1d-7a5ff299d9ba",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "5141ca20-694a-4b3a-9c7c-83d4a49faf96",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "b317426d-1764-46e8-a0b4-9cf0db5edcd1",
+      "kind": "kong",
+      "kongBy": "concealed",
+      "playerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "5071074a-e477-4223-be8f-290bf7541470",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 1
+    },
+    {
+      "id": "b4631e96-a3bf-4f58-94c4-753a4de5460b",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "77eb36cd-14d6-45b3-92ed-bd335570c04c",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 2
+    },
+    {
+      "id": "a8d27375-71c2-418e-9b15-6cbc8e0afb66",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "7756e4a3-0489-42ef-8f27-d61e49bf308f",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "72a77370-78be-4769-a275-01a72d906928",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "038e99c4-6294-4a16-9ff7-8dc364ac17d1",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 1,
+      "discarderId": 2
+    },
+    {
+      "id": "7c068bdd-467e-4807-a2db-9e065f470665",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "3beb21fa-9c05-4b9e-8db0-9d639682f52e",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 2
+    },
+    {
+      "id": "b02ba440-a85b-48e9-87f9-c8526ef80c6f",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 3,
+      "discarderId": 1
+    },
+    {
+      "id": "a9f5fc8c-ce85-436f-aca7-428e590a9172",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "84074185-3dbd-4bc5-aaf0-624b34bc9d48",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "b3532393-68c9-42db-93dd-43baac1cfbac",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "95902cad-ff2d-4e8e-ba87-741fd0685b38",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "bf1105e5-1998-4b55-adc7-13f3c74848b6",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "1cc0b79e-c590-450d-a448-13d41c80a648",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "cf9f7e47-c27a-4725-85f8-6ba38fb5e9dd",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "10e8072d-d4e7-4d2f-8d06-0d68b0d14ca4",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "33b9c2e4-698f-4af1-8019-a259a4882405",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "46ce180d-f972-4035-9ea7-f726e517c94d",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "1f6f0490-2b1b-4d83-bdc7-1e1055db9603",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 2,
+      "discarderId": 3
+    },
+    {
+      "id": "40ddc8ec-9075-4162-ab70-3ec607b5343e",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "477ce1bd-df70-4f1f-a5f3-b3b4f72ae38f",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "2a53fcba-0c95-4099-8051-967a87ff24d0",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "7f2f3388-75c6-401c-a973-62b8861efdb7",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 1
+    },
+    {
+      "id": "abc58a02-868c-4cd9-9b6b-45445ba087ba",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "471767fd-0b29-4c3f-a418-24d03b2eda97",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 3,
+      "discarderId": 2
+    },
+    {
+      "id": "81ecd896-96ee-414e-9b81-807a0ce9b620",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 3
+    },
+    {
+      "id": "8579916a-d414-42d3-8b26-56efead000fd",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "06dd6aae-edd9-4aa9-8fe4-82684bbdc1ef",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "ca81620f-3e97-4b0e-ab92-39c8f226297d",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "ec034871-8c58-454e-978a-d9ee9afc0da1",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "e1992d98-1ea8-4a46-b2f5-de7907ccedca",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "8581d6b9-996e-4f11-9778-870550eff79a",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "e9532787-efb7-4ba9-a59a-78211863cc08",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "e6574e71-c644-46c0-a088-c58925344942",
+      "kind": "kong",
+      "kongBy": "concealed",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "450bb0d8-2c2c-4ef1-b60c-d2247c8355de",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 2
+    },
+    {
+      "id": "59e4dceb-7f17-41fd-9e6c-73b1dd72b844",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 1
+    },
+    {
+      "id": "b506ea7d-5a8a-4274-bd3d-72f95298affc",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "76f9af01-459c-4e4b-9b29-8ecd5900c266",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "a0d28862-e1e0-46f0-94a0-950bb1a6edd9",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "ec891383-c398-48c3-b462-9bc5174e4df5",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "444743d1-ff61-489f-b3a4-58a198d63300",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "ac18e193-9934-42d1-b417-748fcb74eedb",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "d77431f5-bc65-4e93-9766-0c7ed7c5d8cc",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "6a747a7b-7a58-4ea5-b1ab-938f156141cf",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "a605f563-35ac-4eb1-b49a-57dccf8738e3",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "3d2f4116-baaa-4529-95c6-d5fdb724c3b5",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "c5531bea-1104-42bc-bad0-8cd773d615bf",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 2,
+      "discarderId": 3
+    },
+    {
+      "id": "ae62baa4-06be-41e7-8938-9850b1064d8d",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "7e0c3578-2b3f-4deb-b111-2fbe83327ecf",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "4585a9dd-6802-4056-acb5-c0da3b686975",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "2aec4a78-364a-4bc9-bdc3-09d62b23a715",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 1
+    },
+    {
+      "id": "35ff5d54-917e-44d8-a991-69434cd3fb91",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "86488755-fe2e-43c5-82dd-f8dd256ce954",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "5b57f015-820d-4cc2-bf9a-e371b9aadfae",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 1
+    },
+    {
+      "id": "f7458956-1bc5-4d94-b37c-a940b6327f93",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "01c79c4b-065e-44bf-8a28-058b5d1241cc",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "8d2d91c2-827f-45ab-86d1-fabb8ea8322f",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "d3adb357-eabf-4515-80a0-d03bdcaa6d46",
+      "kind": "kong",
+      "kongBy": "concealed",
+      "playerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "fd46852f-5080-4e50-aeaa-f560bafd2ef1",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 3
+    },
+    {
+      "id": "4a05e6fa-be28-42d1-8ca5-bdb82a399de6",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "bad30057-d4c0-4dbc-a8fe-105727390f16",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "4a25d45d-bb0e-42a1-a21a-9bcf1276873d",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "f2d5bb04-1c26-4590-bd6f-6ef2e94fb188",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 3,
+      "discarderId": null
+    },
+    {
+      "id": "c9ccdf88-d0f1-41d1-97dd-7f0fefe5b0cb",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "fd83d341-8a02-49d6-a886-409be0f6a801",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "a724f17f-775a-468a-8a87-47e8e9d6335b",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 0,
+      "discarderId": 2
+    },
+    {
+      "id": "8de1ad8c-c35e-4cd0-b5a5-ecfdd809848a",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "dff59923-3726-47ee-8a2b-ffcb6803c00d",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "af90274d-a4e5-4110-9e4d-90e0bb2e62b2",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "fa5070d6-a7f9-4cca-9930-f91d24f1793d",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "169d5984-fa19-44d9-9cc8-35886febff48",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "58360728-7f5d-48eb-ada2-420b1c255172",
+      "kind": "win",
+      "winBy": "self-draw",
+      "winnerId": 0,
+      "discarderId": null
+    },
+    {
+      "id": "f5364eb7-2630-44a1-afe1-b6fabbb550ca",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 3
+    },
+    {
+      "id": "63684cf7-3ab4-4d0d-b61d-17d1ae470ddf",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 1
+    },
+    {
+      "id": "f00729f1-89bb-4421-97e0-a63565386c4f",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "cf9da22c-6059-4eb0-b488-a6ba9ffc70db",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 2,
+      "discarderId": 0
+    },
+    {
+      "id": "c5ab96dd-510e-416c-a01f-ad7751b8666e",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 0,
+      "discarderId": 3
+    },
+    {
+      "id": "aed39cac-e51e-49d7-a8d9-c8dac32f3351",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 1,
+      "discarderId": 0
+    },
+    {
+      "id": "72eece53-9e75-406e-aa28-b06706f429e8",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 1,
+      "discarderId": null
+    },
+    {
+      "id": "957ce8d8-b859-47f6-baba-f4ec64b540a9",
+      "kind": "kong",
+      "kongBy": "added",
+      "playerId": 2,
+      "discarderId": null
+    },
+    {
+      "id": "e3200ce1-eb83-4668-acc0-3d745ac73b20",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "56aa39ef-7f6e-4f4d-a883-cbb014eaa8c8",
+      "kind": "kong",
+      "kongBy": "exposed",
+      "playerId": 3,
+      "discarderId": 0
+    },
+    {
+      "id": "e0aacca5-a10b-4ba0-ae93-f5d6f826d5c9",
+      "kind": "win",
+      "winBy": "discard",
+      "winnerId": 3,
+      "discarderId": 1
+    }
+  ],
+  "payme": [
+    null,
+    "https://payme.hsbc/shirley0331",
+    null,
+    null
+  ],
+  "ruleId": "mainland",
+  "players": [
+    "好撚勁的主席",
+    "吸錢大嫂",
+    "我要食胡呀！",
+    "自摸西"
+  ],
+  "stakeId": "20-40",
+  "started": true,
+  "version": 1,
+  "idLocked": [
+    true,
+    true,
+    true,
+    true
+  ],
+  "playerIds": [
+    "ALVISY",
+    "SHIRLEY",
+    "REXHO1985",
+    "DEREK"
+  ],
+  "idDepartures": [
+    {
+      "at": 76,
+      "id": "JACKY",
+      "seat": 1,
+      "nickname": "槓上自摸"
+    }
+  ],
+  "idSeatBackup": [
+    {
+      "name": "東",
+      "avatar": null
+    },
+    null,
+    {
+      "name": "西",
+      "avatar": null
+    },
+    {
+      "name": "北",
+      "avatar": null
+    }
+  ],
+  "substitutions": [
+    {
+      "at": 18,
+      "id": "ecfee9cc-15e7-409e-9883-018c9f2a95c0",
+      "left": "吸錢大嫂",
+      "seat": 1
+    },
+    {
+      "at": 76,
+      "id": "67af4a64-aa33-4461-8542-503f813467d8",
+      "left": "槓上自摸",
+      "seat": 1
+    }
+  ]
+}
