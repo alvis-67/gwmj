@@ -287,7 +287,9 @@
   }
 
   function rememberSummary(summary) {
-    var list = readLocalRecords().filter(function (item) { return item && item.id !== summary.id; });
+    var list = readLocalRecords().filter(function (item) {
+      return item && item.id !== summary.id && !sameSavedSession(item, summary);
+    });
     list.unshift(summary);
     writeLocalRecords(list);
     return list;
@@ -546,8 +548,13 @@
     return ids.join(",");
   }
 
+  function sessionFirstHandId(gameOrSummary) {
+    var first = gameOrSummary && gameOrSummary.hands && gameOrSummary.hands[0] && gameOrSummary.hands[0].id;
+    return typeof first === "string" && first ? first : null;
+  }
+
   function sessionSummaryId(game, roomCode) {
-    var first = game && game.hands && game.hands[0] && game.hands[0].id;
+    var first = sessionFirstHandId(game);
     if (!first) return null;
     var room = typeof roomCode === "string" && roomCode.trim() ? roomCode.trim() : "local";
     return "session-" + room + "-" + first;
@@ -564,6 +571,44 @@
     return left.join(",") !== "" && left.join(",") === right.join(",");
   }
 
+  function sameSavedSession(existing, summary) {
+    if (!existing || !summary) return false;
+    if (sameSessionHands(existing, summary)) return true;
+    var leftFirst = sessionFirstHandId(existing);
+    var rightFirst = sessionFirstHandId(summary);
+    return Boolean(leftFirst) && leftFirst === rightFirst;
+  }
+
+  function currentRoomCode(explicit) {
+    if (typeof explicit === "string" && explicit.trim()) return explicit.trim();
+    try {
+      if (window.gwmjRoom && typeof window.gwmjRoom.code === "string" && window.gwmjRoom.code) {
+        return window.gwmjRoom.code;
+      }
+    } catch (err) {}
+    try {
+      var query = new URLSearchParams(location.search || "").get("room");
+      if (query && /^[0-9A-Za-z]+$/.test(query)) return query.toUpperCase();
+    } catch (err) {}
+    try {
+      var mode = localStorage.getItem("gd-mahjong:mode") || "";
+      if (mode.indexOf("room:") === 0 && mode.length > 5) return mode.slice(5);
+    } catch (err) {}
+    return null;
+  }
+
+  function findLocalSession(summary) {
+    var list = readLocalRecords();
+    var i;
+    for (i = 0; i < list.length; i += 1) {
+      if (list[i] && list[i].id === summary.id) return list[i];
+    }
+    for (i = 0; i < list.length; i += 1) {
+      if (sameSavedSession(list[i], summary)) return list[i];
+    }
+    return null;
+  }
+
   var savingKey = "";
 
   function saveFinishedGame(game, extras) {
@@ -571,22 +616,22 @@
     if (!game || !Array.isArray(game.hands) || game.hands.length === 0) {
       return Promise.resolve({ ok: true, skipped: true, summary: null });
     }
-    var roomCode = extras.roomCode || null;
+    var roomCode = currentRoomCode(extras.roomCode);
     var summary = finishedGameSummary(game, {
       id: extras.id || sessionSummaryId(game, roomCode),
       finishedAt: extras.finishedAt,
       roomCode: roomCode,
     });
-    var key = summary.id + ":" + summary.sessionKey;
+    var key = summary.sessionKey || summary.id;
     if (savingKey === key) {
       return Promise.resolve({ ok: true, duplicate: true, summary: summary });
     }
-    var localExisting = readLocalRecords().filter(function (item) { return item && item.id === summary.id; })[0];
+    var localExisting = findLocalSession(summary);
     savingKey = key;
     return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
       var remote = Boolean(probe.res && probe.res.ok && probe.body && probe.body.available);
       if (!remote) {
-        if (sameSessionHands(localExisting, summary)) {
+        if (sameSavedSession(localExisting, summary) && sameSessionHands(localExisting, summary)) {
           return { ok: true, duplicate: true, summary: localExisting };
         }
         rememberSummary(summary);
@@ -679,6 +724,79 @@
     return view;
   }
 
+  function idsInSummary(summary) {
+    var ids = {};
+    var players = summary && Array.isArray(summary.players) ? summary.players : [];
+    for (var i = 0; i < players.length; i += 1) {
+      var id = canonicalPlayerId(players[i] && players[i].id);
+      if (id) ids[id] = true;
+    }
+    var hands = summary && Array.isArray(summary.hands) ? summary.hands : [];
+    for (var h = 0; h < hands.length; h += 1) {
+      var hand = hands[h] || {};
+      if (Array.isArray(hand.seatPlayerIds)) {
+        for (var s = 0; s < hand.seatPlayerIds.length; s += 1) {
+          var seatId = canonicalPlayerId(hand.seatPlayerIds[s]);
+          if (seatId) ids[seatId] = true;
+        }
+      }
+      var named = [hand.winnerPlayerId, hand.discarderPlayerId, hand.playerPlayerId];
+      for (var n = 0; n < named.length; n += 1) {
+        var namedId = canonicalPlayerId(named[n]);
+        if (namedId) ids[namedId] = true;
+      }
+    }
+    return Object.keys(ids);
+  }
+
+  function rankingFromSummaries(summaries, playerId) {
+    var wanted = canonicalPlayerId(playerId);
+    var empty = { empty: true, metric: "shared-session-money", tieBreak: "id-asc", rows: [] };
+    if (!wanted) return empty;
+    var shared = [];
+    var list = summaries || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (idsInSummary(list[i]).indexOf(wanted) !== -1) shared.push(list[i]);
+    }
+    var seen = {};
+    for (var s = 0; s < shared.length; s += 1) {
+      var ids = idsInSummary(shared[s]);
+      for (var k = 0; k < ids.length; k += 1) seen[ids[k]] = true;
+    }
+    var allIds = Object.keys(seen);
+    var others = allIds.filter(function (id) { return id !== wanted; });
+    if (!others.length) return empty;
+    var rows = allIds.map(function (id) {
+      var money = 0;
+      var nickname = "";
+      for (var g = 0; g < shared.length; g += 1) {
+        var players = shared[g].players || [];
+        for (var p = 0; p < players.length; p += 1) {
+          if (canonicalPlayerId(players[p] && players[p].id) !== id) continue;
+          money += Number(players[p].money) || 0;
+          if (!nickname && players[p].nickname) nickname = players[p].nickname;
+        }
+      }
+      var profile = window.gwmjPlayerIds && window.gwmjPlayerIds.localProfile
+        ? window.gwmjPlayerIds.localProfile(id)
+        : null;
+      if (profile && profile.nickname) nickname = profile.nickname;
+      return { id: id, nickname: nickname, money: money };
+    });
+    rows.sort(function (a, b) {
+      if (b.money !== a.money) return b.money - a.money;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return {
+      empty: false,
+      metric: "shared-session-money",
+      tieBreak: "id-asc",
+      rows: rows.map(function (row, index) {
+        return { rank: index + 1, id: row.id, nickname: row.nickname, money: row.money };
+      }),
+    };
+  }
+
   var root = typeof window === "undefined" ? globalThis : window;
   root.gwmjRecords = {
     LOCAL_KEY: LOCAL_KEY,
@@ -698,5 +816,6 @@
     saveFinishedGame: saveFinishedGame,
     loadRecords: loadRecords,
     loadPlayerRecords: loadPlayerRecords,
+    rankingFromSummaries: rankingFromSummaries,
   };
 })();

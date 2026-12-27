@@ -358,6 +358,31 @@
           }
           var json = JSON.stringify(norm);
           var version = Number(response.body.version);
+          var localSaved = client.desired && client.desired.game ? client.desired.game : null;
+          if (!localSaved) {
+            try {
+              localSaved = client.lastJson ? JSON.parse(client.lastJson) : null;
+            } catch (err) {
+              localSaved = null;
+            }
+          }
+          var localFirst = localSaved && localSaved.hands && localSaved.hands[0] && localSaved.hands[0].id;
+          var remoteFirst = norm.hands && norm.hands[0] && norm.hands[0].id;
+          if (
+            localSaved &&
+            localSaved.sessionSaved === true &&
+            norm.sessionSaved !== true &&
+            localFirst &&
+            localFirst === remoteFirst
+          ) {
+            client.desired = {
+              game: Object.assign({}, norm, { sessionSaved: true }),
+              json: JSON.stringify(Object.assign({}, norm, { sessionSaved: true })),
+            };
+            client.version = version;
+            client.emit();
+            return client.flush();
+          }
           client.offline = false;
           client.ready = true;
           if (

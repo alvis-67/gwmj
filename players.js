@@ -3,6 +3,7 @@
   var REGISTRY_KEY = "gd-mahjong:player-ids";
   var PROFILE_KEY = "gd-mahjong:player-profiles";
   var TOKEN_KEY = "gd-mahjong:player-tokens";
+  var HOME_KEY = "gd-mahjong:home-id";
   var ID_PATTERN = /^[A-Z0-9_]{1,16}$/;
 
   function canonicalPlayerId(value) {
@@ -179,6 +180,44 @@
     return hashPinLocal(canon, row.pinSalt) === row.pinHash;
   }
 
+  function paymeKey(value) {
+    if (window.gwmjPayme && window.gwmjPayme.paymeIdentity) return window.gwmjPayme.paymeIdentity(value);
+    return null;
+  }
+
+  function localPaymeOwner(payme, exceptId) {
+    var wanted = paymeKey(payme);
+    if (!wanted) return null;
+    var profiles = readProfiles();
+    var ids = Object.keys(profiles);
+    for (var i = 0; i < ids.length; i += 1) {
+      if (exceptId && ids[i] === exceptId) continue;
+      if (paymeKey(profiles[ids[i]] && profiles[ids[i]].payme) === wanted) return ids[i];
+    }
+    return null;
+  }
+
+  function homeId() {
+    try {
+      return canonicalPlayerId(localStorage.getItem(HOME_KEY) || "");
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function setHomeId(id) {
+    var canon = canonicalPlayerId(id);
+    try {
+      if (canon) localStorage.setItem(HOME_KEY, canon);
+      else localStorage.removeItem(HOME_KEY);
+    } catch (err) {}
+    return canon;
+  }
+
+  function clearHomeId() {
+    return setHomeId(null);
+  }
+
   function idsInGame(game) {
     var ids = [];
     var seen = {};
@@ -310,7 +349,12 @@
       if (!available) {
         var exists = Boolean(readProfiles()[canon]);
         if (exists && !localPinOk(canon, canonPin)) return { ok: false, error: "PIN 唔啱，未能載入呢個 ID。" };
-        if (!exists) saveLocalProfile(canon, profile || {}, canonPin);
+        if (!exists) {
+          if (profile && profile.payme && localPaymeOwner(profile.payme, canon)) {
+            return { ok: false, error: "呢條 PayMe 已經有人用緊。" };
+          }
+          saveLocalProfile(canon, profile || {}, canonPin);
+        }
         var token = localToken(canon) || ("local-" + Math.random().toString(16).slice(2));
         rememberToken(canon, token);
         return { ok: true, id: canon, existing: exists, token: token, profile: localProfile(canon) };
@@ -327,6 +371,7 @@
         }),
       }).then(function (response) {
         if (response.res.status === 401) return { ok: false, error: "PIN 唔啱，未能載入呢個 ID。" };
+        if (response.res.status === 409) return { ok: false, error: "呢條 PayMe 已經有人用緊。" };
         if (!response.res.ok) return { ok: false, error: "而家鎖唔到呢個 ID，請再試。" };
         rememberId(canon);
         rememberToken(canon, response.body.token);
@@ -401,6 +446,88 @@
     });
   }
 
+  function saveHomeProfile(id, profile) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return Promise.resolve({ ok: false, error: "未登入 ID。" });
+    var nickname = profile && typeof profile.nickname === "string" ? profile.nickname.trim().replace(/\s+/g, " ") : "";
+    if (!nickname) return Promise.resolve({ ok: false, error: "請填名。" });
+    nickname = Array.from(nickname).slice(0, 12).join("");
+    var payme = null;
+    if (profile && Object.prototype.hasOwnProperty.call(profile, "payme")) {
+      if (profile.payme) {
+        payme = window.gwmjPayme && window.gwmjPayme.canonicalPayme
+          ? window.gwmjPayme.canonicalPayme(profile.payme)
+          : profile.payme;
+        if (!payme) return Promise.resolve({ ok: false, error: "請輸入 PayMe 個人 PayLink 後面嗰段，或者貼上完整連結。" });
+      }
+    } else {
+      var current = localProfile(canon);
+      payme = current && current.payme ? current.payme : null;
+    }
+    if (payme && localPaymeOwner(payme, canon)) {
+      return Promise.resolve({ ok: false, error: "呢條 PayMe 已經有人用緊。" });
+    }
+    var next = {
+      nickname: nickname,
+      avatar: localProfile(canon) && localProfile(canon).avatar,
+      payme: payme,
+    };
+    return syncAvailable().then(function (available) {
+      if (!available) {
+        saveLocalProfile(canon, next, null);
+        return { ok: true, profile: localProfile(canon) };
+      }
+      return fetchJson("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "update",
+          id: canon,
+          token: localToken(canon),
+          nickname: nickname,
+          payme: payme,
+        }),
+      }).then(function (response) {
+        if (response.res.status === 401) return { ok: false, error: "PIN 唔啱，未能儲存設定。" };
+        if (response.res.status === 409) return { ok: false, error: "呢條 PayMe 已經有人用緊。" };
+        if (!response.res.ok) return { ok: false, error: "而家儲唔到設定，請再試。" };
+        saveLocalProfile(canon, response.body || next, null);
+        return { ok: true, profile: localProfile(canon) };
+      });
+    }).catch(function () {
+      return { ok: false, error: "而家儲唔到設定，請再試。" };
+    });
+  }
+
+  function loadRanking(id) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return Promise.resolve({ ok: false, error: "未登入 ID。" });
+    var localView = window.gwmjRecords && window.gwmjRecords.rankingFromSummaries
+      ? window.gwmjRecords.rankingFromSummaries(
+        window.gwmjRecords.readLocalRecords ? window.gwmjRecords.readLocalRecords() : [],
+        canon,
+      )
+      : { empty: true, rows: [], metric: "shared-session-money", tieBreak: "id-asc" };
+    return syncAvailable().then(function (available) {
+      if (!available) return { ok: true, ranking: localView };
+      return fetchJson("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "ranking",
+          id: canon,
+          token: localToken(canon),
+        }),
+      }).then(function (response) {
+        if (response.res.status === 401) return { ok: false, error: "PIN 唔啱，未能載入排名榜。" };
+        if (!response.res.ok) return { ok: true, ranking: localView };
+        return { ok: true, ranking: response.body };
+      });
+    }).catch(function () {
+      return { ok: true, ranking: localView };
+    });
+  }
+
   var root = typeof window === "undefined" ? globalThis : window;
   root.gwmjPlayerIds = {
     REGISTRY_KEY: REGISTRY_KEY,
@@ -420,6 +547,12 @@
     claimId: claimId,
     deleteId: deleteId,
     updateProfile: updateProfile,
+    saveHomeProfile: saveHomeProfile,
+    loadRanking: loadRanking,
+    homeId: homeId,
+    setHomeId: setHomeId,
+    clearHomeId: clearHomeId,
+    localToken: localToken,
     forgetToken: forgetToken,
     localProfile: localProfile,
   };
