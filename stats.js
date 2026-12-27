@@ -679,6 +679,79 @@
     return view;
   }
 
+  function idsInSummary(summary) {
+    var ids = {};
+    var players = summary && Array.isArray(summary.players) ? summary.players : [];
+    for (var i = 0; i < players.length; i += 1) {
+      var id = canonicalPlayerId(players[i] && players[i].id);
+      if (id) ids[id] = true;
+    }
+    var hands = summary && Array.isArray(summary.hands) ? summary.hands : [];
+    for (var h = 0; h < hands.length; h += 1) {
+      var hand = hands[h] || {};
+      if (Array.isArray(hand.seatPlayerIds)) {
+        for (var s = 0; s < hand.seatPlayerIds.length; s += 1) {
+          var seatId = canonicalPlayerId(hand.seatPlayerIds[s]);
+          if (seatId) ids[seatId] = true;
+        }
+      }
+      var named = [hand.winnerPlayerId, hand.discarderPlayerId, hand.playerPlayerId];
+      for (var n = 0; n < named.length; n += 1) {
+        var namedId = canonicalPlayerId(named[n]);
+        if (namedId) ids[namedId] = true;
+      }
+    }
+    return Object.keys(ids);
+  }
+
+  function rankingFromSummaries(summaries, playerId) {
+    var wanted = canonicalPlayerId(playerId);
+    var empty = { empty: true, metric: "shared-session-money", tieBreak: "id-asc", rows: [] };
+    if (!wanted) return empty;
+    var shared = [];
+    var list = summaries || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (idsInSummary(list[i]).indexOf(wanted) !== -1) shared.push(list[i]);
+    }
+    var seen = {};
+    for (var s = 0; s < shared.length; s += 1) {
+      var ids = idsInSummary(shared[s]);
+      for (var k = 0; k < ids.length; k += 1) seen[ids[k]] = true;
+    }
+    var allIds = Object.keys(seen);
+    var others = allIds.filter(function (id) { return id !== wanted; });
+    if (!others.length) return empty;
+    var rows = allIds.map(function (id) {
+      var money = 0;
+      var nickname = "";
+      for (var g = 0; g < shared.length; g += 1) {
+        var players = shared[g].players || [];
+        for (var p = 0; p < players.length; p += 1) {
+          if (canonicalPlayerId(players[p] && players[p].id) !== id) continue;
+          money += Number(players[p].money) || 0;
+          if (!nickname && players[p].nickname) nickname = players[p].nickname;
+        }
+      }
+      var profile = window.gwmjPlayerIds && window.gwmjPlayerIds.localProfile
+        ? window.gwmjPlayerIds.localProfile(id)
+        : null;
+      if (profile && profile.nickname) nickname = profile.nickname;
+      return { id: id, nickname: nickname, money: money };
+    });
+    rows.sort(function (a, b) {
+      if (b.money !== a.money) return b.money - a.money;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    return {
+      empty: false,
+      metric: "shared-session-money",
+      tieBreak: "id-asc",
+      rows: rows.map(function (row, index) {
+        return { rank: index + 1, id: row.id, nickname: row.nickname, money: row.money };
+      }),
+    };
+  }
+
   var root = typeof window === "undefined" ? globalThis : window;
   root.gwmjRecords = {
     LOCAL_KEY: LOCAL_KEY,
@@ -698,5 +771,6 @@
     saveFinishedGame: saveFinishedGame,
     loadRecords: loadRecords,
     loadPlayerRecords: loadPlayerRecords,
+    rankingFromSummaries: rankingFromSummaries,
   };
 })();

@@ -3078,3 +3078,123 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     await pool.end();
   }
 });
+
+test("homepage ID login saves settings and ranks shared sessions", { timeout: 120000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("ID 登入"));
+    await clickButton(page, "ID 登入");
+    await page.waitForSelector('input[aria-label="首頁玩家 ID"]');
+    await page.type('input[aria-label="首頁玩家 ID"]', "HOME1");
+    await page.type('input[aria-label="首頁 PIN"]', "1234");
+    await clickButton(page, "登入");
+    await page.waitForFunction(() => document.body.innerText.includes("ID 係 HOME1，之後唔可以改，確定？"));
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => document.body.innerText.includes("已登入 HOME1"));
+    await clickButton(page, "排名榜");
+    await page.waitForFunction(() => document.body.innerText.includes("未有同你打過牌嘅完場紀錄。"));
+    await clickButton(page, "關閉");
+    await clickButton(page, "設定");
+    await page.waitForSelector('input[aria-label="設定名"]');
+    await page.$eval('input[aria-label="設定名"]', (input) => {
+      input.value = "";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.type('input[aria-label="設定名"]', "阿東");
+    await page.type('input[aria-label="設定 PayMe"]', "homepay");
+    await clickButton(page, "儲存");
+    await page.waitForFunction(() => document.body.innerText.includes("已儲存。之後任何房間用呢個 ID 都會用呢個名同 PayMe。"));
+    const storedProfile = await pool.query(`select nickname, payme from player_ids where id = $1`, ["HOME1"]);
+    assert.equal(storedProfile.rows[0].nickname, "阿東");
+    assert.equal(storedProfile.rows[0].payme, "https://payme.hsbc/homepay");
+    await clickButton(page, "關閉");
+
+    await page.evaluate(async () => {
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "MING", pin: "5678", nickname: "南" }),
+      });
+      await fetch("/api/records", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          summary: {
+            id: "home-rank-1",
+            finishedAt: "2026-12-20T04:00:00.000Z",
+            roomCode: "6203",
+            ruleId: "guangdong",
+            players: [
+              { id: "HOME1", nickname: "阿東", money: 24 },
+              { id: "MING", nickname: "南", money: -24 },
+              { id: null, nickname: "阿東", money: 0 },
+            ],
+            hands: [],
+          },
+        }),
+      });
+    });
+    await clickButton(page, "排名榜");
+    await page.waitForFunction(() => document.body.innerText.includes("1. 阿東"));
+    const rankingText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(rankingText.includes("HOME1"), true);
+    assert.equal(rankingText.includes("MING"), true);
+    assert.equal(rankingText.includes("+$24") || rankingText.includes("+$24"), true);
+    assert.equal(rankingText.includes("payme.hsbc"), false);
+    assert.equal(rankingText.includes("5678"), false);
+    await clickButton(page, "關閉");
+
+    const eastName = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
+    await page.click(`button[aria-label="玩家 ID ${eastName}"]`);
+    await page.waitForSelector(`input[aria-label="玩家 ID ${eastName}"]`);
+    await page.type(`input[aria-label="玩家 ID ${eastName}"]`, "HOME1");
+    await page.type(`input[aria-label="PIN ${eastName}"]`, "1234");
+    await clickButton(page, "鎖定 ID");
+    await clickButton(page, "確定");
+    await page.waitForFunction(() => {
+      const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
+      return stored?.playerIds?.[0] === "HOME1" && stored?.players?.[0] === "阿東" && stored?.payme?.[0] === "https://payme.hsbc/homepay";
+    });
+
+    const otherBrowser = await launch();
+    try {
+      const other = await otherBrowser.newPage();
+      other.on("pageerror", (err) => {
+        throw err;
+      });
+      await other.setViewport({ width: 390, height: 844 });
+      await other.goto(server.url, { waitUntil: "domcontentloaded" });
+      await other.waitForFunction(() => document.body.innerText.includes("ID 登入"));
+      await clickButton(other, "ID 登入");
+      await other.waitForSelector('input[aria-label="首頁玩家 ID"]');
+      await other.type('input[aria-label="首頁玩家 ID"]', "HOME1");
+      await other.type('input[aria-label="首頁 PIN"]', "1234");
+      await clickButton(other, "登入");
+      await other.waitForFunction(() => document.body.innerText.includes("已登入 HOME1"));
+      await clickButton(other, "設定");
+      await other.waitForSelector('input[aria-label="設定名"]');
+      const otherSettings = await other.evaluate(() => ({
+        name: document.querySelector('input[aria-label="設定名"]')?.value || "",
+        payme: document.querySelector('input[aria-label="設定 PayMe"]')?.value || "",
+        text: document.querySelector(".sheet")?.innerText || "",
+      }));
+      assert.equal(otherSettings.name, "阿東");
+      assert.equal(otherSettings.payme, "homepay");
+      assert.equal(otherSettings.text.includes("mingpay"), false);
+    } finally {
+      await otherBrowser.close();
+    }
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
