@@ -154,6 +154,26 @@ test("old games without avatars still canonicalise, and photos stay with the sea
   assert.equal(mainland.avatars[1], SAMPLE_AVATAR);
 });
 
+test("canonical game keeps sessionSaved only when the session was saved", () => {
+  const plain = canonicalGame(game());
+  assert.equal(plain.sessionSaved, undefined);
+  const saved = canonicalGame(game({ sessionSaved: true }));
+  assert.equal(saved.sessionSaved, true);
+  assert.deepEqual(canonicalGame(saved), saved);
+  const mainland = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [{ id: "h1", kind: "draw" }],
+    substitutions: [],
+    sessionSaved: true,
+  });
+  assert.equal(mainland.sessionSaved, true);
+  assert.equal(canonicalGame({ ...mainland, sessionSaved: false }).sessionSaved, undefined);
+});
+
 test("new room codes are four digits and old codes still parse", () => {
   assert.equal(parseRoomCode("0042"), "0042");
   assert.equal(parseRoomCode(" 0042 "), "0042");

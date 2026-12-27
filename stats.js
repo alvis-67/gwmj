@@ -355,6 +355,15 @@
     return money;
   }
 
+  function kongPlayerId(hand) {
+    var direct = canonicalPlayerId(hand && hand.playerPlayerId);
+    if (direct) return direct;
+    if (hand && Number.isInteger(hand.playerId) && Array.isArray(hand.seatPlayerIds)) {
+      return canonicalPlayerId(hand.seatPlayerIds[hand.playerId]);
+    }
+    return null;
+  }
+
   function playerOnHand(summary, hand, id) {
     if (hand && Array.isArray(hand.seatPlayerIds)) {
       for (var s = 0; s < hand.seatPlayerIds.length; s += 1) {
@@ -457,6 +466,9 @@
       selfDrawLosses: 0,
       money: 0,
       showFan: false,
+      exposedKongs: 0,
+      concealedKongs: 0,
+      addedKongs: 0,
     };
     if (!id) return empty;
     var ordered = (summaries || []).slice().sort(function (a, b) {
@@ -471,6 +483,9 @@
       selfDrawLosses: 0,
       money: 0,
       showFan: false,
+      exposedKongs: 0,
+      concealedKongs: 0,
+      addedKongs: 0,
     };
     for (var i = 0; i < ordered.length; i += 1) {
       var summary = ordered[i];
@@ -481,6 +496,14 @@
       var hands = summary.hands || [];
       for (var h = 0; h < hands.length; h += 1) {
         var hand = hands[h];
+        if (mainland && hand && hand.kind === "kong") {
+          if (kongPlayerId(hand) === id) {
+            if (hand.kongBy === "exposed") result.exposedKongs += 1;
+            else if (hand.kongBy === "concealed") result.concealedKongs += 1;
+            else if (hand.kongBy === "added") result.addedKongs += 1;
+          }
+          continue;
+        }
         if (!hand || hand.kind !== "win") continue;
         if (!playerOnHand(summary, hand, id)) continue;
         var winnerId = canonicalPlayerId(hand.winnerPlayerId);

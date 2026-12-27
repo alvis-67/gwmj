@@ -285,4 +285,22 @@ test("client record helpers match the server split and hand lines", () => {
   assert.equal(split.unlabeledRuleCount, 1);
   assert.equal(split.guangdong.lifetime.money, 10);
   assert.equal(split.mainland.lifetime.money, 0);
+  const mainland = finishedGameSummary(mainlandGame({
+    hands: [
+      { id: "k1", kind: "kong", kongBy: "exposed", playerId: 0, discarderId: 1 },
+      { id: "k2", kind: "kong", kongBy: "concealed", playerId: 0, discarderId: null },
+      { id: "k3", kind: "kong", kongBy: "added", playerId: 0, discarderId: null },
+    ],
+  }), {
+    id: "g-kongs",
+    finishedAt: "2026-12-22T04:00:00.000Z",
+  });
+  const serverLife = recordsByRule([mainland], "ALVIS").mainland.lifetime;
+  const clientLife = client.recordsByRule([mainland], "ALVIS").mainland.lifetime;
+  assert.equal(serverLife.exposedKongs, 1);
+  assert.equal(serverLife.concealedKongs, 1);
+  assert.equal(serverLife.addedKongs, 1);
+  assert.equal(clientLife.exposedKongs, serverLife.exposedKongs);
+  assert.equal(clientLife.concealedKongs, serverLife.concealedKongs);
+  assert.equal(clientLife.addedKongs, serverLife.addedKongs);
 });
