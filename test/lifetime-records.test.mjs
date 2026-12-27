@@ -157,9 +157,14 @@ test("player records view includes lifetime totals for that ID", async () => {
   assert.equal(view.lifetime.wins, 1);
   assert.deepEqual(view.lifetime.winFans, [8]);
   assert.equal(view.lifetime.losses, 0);
+  assert.equal(view.byRule.guangdong.lifetime.wins, 1);
+  assert.deepEqual(view.byRule.guangdong.lifetime.winFans, [8]);
+  assert.equal(view.byRule.mainland.lifetime.wins, 0);
   const ming = await recordsView(pool, "MING");
   assert.equal(ming.lifetime.wins, 0);
   assert.equal(ming.lifetime.losses, 1);
   assert.equal(ming.lifetime.discardLosses, 1);
+  assert.equal(ming.byRule.guangdong.lifetime.discardLosses, 1);
+  assert.equal(ming.byRule.mainland.lifetime.losses, 0);
   await pool.end();
 });

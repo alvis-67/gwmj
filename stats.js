@@ -376,6 +376,76 @@
     return Math.min(hand.declaredFan, cap);
   }
 
+  function storedRuleId(summary) {
+    var value = summary && summary.ruleId;
+    if (value === "mainland" || value === "guangdong") return value;
+    return null;
+  }
+
+  function recordRuleId(summary) {
+    return storedRuleId(summary) === "mainland" ? "mainland" : "guangdong";
+  }
+
+  function summariesForRule(summaries, ruleId) {
+    var wanted = ruleId === "mainland" ? "mainland" : "guangdong";
+    var list = [];
+    for (var i = 0; i < (summaries || []).length; i += 1) {
+      if (recordRuleId(summaries[i]) === wanted) list.push(summaries[i]);
+    }
+    return list;
+  }
+
+  function unlabeledRuleCount(summaries) {
+    var count = 0;
+    for (var i = 0; i < (summaries || []).length; i += 1) {
+      if (storedRuleId(summaries[i]) == null) count += 1;
+    }
+    return count;
+  }
+
+  function recordHandLine(hand) {
+    if (!hand) return "";
+    if (hand.kind === "draw") return "流局";
+    if (hand.kind === "kong") {
+      var player = hand.player || "";
+      if (hand.kongBy === "exposed") {
+        return hand.discarder ? player + " 明槓 · " + hand.discarder + "打出" : player + " 明槓";
+      }
+      if (hand.kongBy === "added") return player + " 補槓";
+      return player + " 暗槓";
+    }
+    var winner = hand.winner || "";
+    var fan = Number.isInteger(hand.declaredFan) ? " " + hand.declaredFan + "番" : "";
+    if (hand.winBy === "self-draw") return winner + " 自摸" + fan;
+    var discarder = hand.discarder || "";
+    if (hand.winBy === "bao-self-draw") {
+      return discarder ? winner + " 食糊" + fan + " · " + discarder + "包自摸" : winner + " 食糊" + fan;
+    }
+    return discarder ? winner + " 食糊" + fan + " · " + discarder + "出銃" : winner + " 食糊" + fan;
+  }
+
+  function recordsByRule(summaries, playerId) {
+    var guangdong = summariesForRule(summaries, "guangdong");
+    var mainland = summariesForRule(summaries, "mainland");
+    var wanted = canonicalPlayerId(playerId);
+    return {
+      unlabeledRuleCount: unlabeledRuleCount(summaries),
+      unlabeledRuleTreatment: "guangdong",
+      guangdong: {
+        summaries: guangdong,
+        months: aggregateRecords(guangdong, "month"),
+        years: aggregateRecords(guangdong, "year"),
+        lifetime: wanted ? playerLifetimeStats(guangdong, wanted) : null,
+      },
+      mainland: {
+        summaries: mainland,
+        months: aggregateRecords(mainland, "month"),
+        years: aggregateRecords(mainland, "year"),
+        lifetime: wanted ? playerLifetimeStats(mainland, wanted) : null,
+      },
+    };
+  }
+
   function playerLifetimeStats(summaries, playerId) {
     var id = canonicalPlayerId(playerId);
     var empty = {
@@ -525,11 +595,15 @@
       var summaries = (view.summaries || []).filter(function (summary) {
         return (summary.players || []).some(function (player) { return canonicalPlayerId(player.id) === id; });
       });
+      var split = recordsByRule(summaries, id);
       return {
         summaries: summaries,
         months: aggregateRecords(summaries, "month"),
         years: aggregateRecords(summaries, "year"),
         lifetime: playerLifetimeStats(summaries, id),
+        unlabeledRuleCount: split.unlabeledRuleCount,
+        unlabeledRuleTreatment: split.unlabeledRuleTreatment,
+        byRule: split,
       };
     });
   }
@@ -538,19 +612,19 @@
     var local = readLocalRecords();
     return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
       if (!(probe.res && probe.res.ok && probe.body && probe.body.available)) {
-        return {
+        return withRuleSplit({
           summaries: local,
           months: aggregateRecords(local, "month"),
           years: aggregateRecords(local, "year"),
-        };
+        });
       }
       return fetchJson("/api/records").then(function (response) {
         if (!response.res.ok) {
-          return {
+          return withRuleSplit({
             summaries: local,
             months: aggregateRecords(local, "month"),
             years: aggregateRecords(local, "year"),
-          };
+          });
         }
         var remote = Array.isArray(response.body.summaries) ? response.body.summaries : [];
         var merged = remote.slice();
@@ -559,19 +633,27 @@
         for (var j = 0; j < local.length; j += 1) {
           if (!seen[local[j].id]) merged.push(local[j]);
         }
-        return {
+        return withRuleSplit({
           summaries: merged,
           months: aggregateRecords(merged, "month"),
           years: aggregateRecords(merged, "year"),
-        };
+        });
       });
     }).catch(function () {
-      return {
+      return withRuleSplit({
         summaries: local,
         months: aggregateRecords(local, "month"),
         years: aggregateRecords(local, "year"),
-      };
+      });
     });
+  }
+
+  function withRuleSplit(view) {
+    var split = recordsByRule(view.summaries || [], null);
+    view.unlabeledRuleCount = split.unlabeledRuleCount;
+    view.unlabeledRuleTreatment = split.unlabeledRuleTreatment;
+    view.byRule = split;
+    return view;
   }
 
   var root = typeof window === "undefined" ? globalThis : window;
@@ -583,6 +665,12 @@
     sessionHandKey: sessionHandKey,
     aggregateRecords: aggregateRecords,
     playerLifetimeStats: playerLifetimeStats,
+    recordRuleId: recordRuleId,
+    storedRuleId: storedRuleId,
+    summariesForRule: summariesForRule,
+    unlabeledRuleCount: unlabeledRuleCount,
+    recordHandLine: recordHandLine,
+    recordsByRule: recordsByRule,
     readLocalRecords: readLocalRecords,
     saveFinishedGame: saveFinishedGame,
     loadRecords: loadRecords,
