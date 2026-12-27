@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 import { canonicalGame } from "../lib/game-state.mjs";
 import { playerIdAtHand } from "../lib/player-id.mjs";
 import { listGameSummaries, saveGameSummary } from "../lib/records.mjs";
+import { createRoom, getRoom } from "../lib/rooms.mjs";
 import { finishedGameSummary, playerLifetimeStats } from "../lib/stats.mjs";
-import { openDatabase } from "./support.mjs";
+import { openDatabase, startApp } from "./support.mjs";
 
 const fixture = JSON.parse(fs.readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "room-8469.json"),
@@ -147,4 +148,93 @@ test("saving room 8469 writes JACKY and SHIRLEY into long-term records", async (
   assert.equal(again.duplicate, true);
   assert.equal((await listGameSummaries(pool)).length, 1);
   await pool.end();
+});
+
+test("two devices saving the same session do not duplicate it, even without a room code", async () => {
+  const pool = openDatabase();
+  const game = canonicalGame(fixture);
+  const room = await createRoom(pool, game);
+  await pool.query(`update rooms set code = $1 where code = $2`, ["8469", room.code]);
+
+  const first = await saveGameSummary(pool, { game, roomCode: "8469" });
+  assert.equal(first.id, `session-8469-${game.hands[0].id}`);
+  assert.equal((await getRoom(pool, "8469")).state.sessionSaved, true);
+
+  const second = await saveGameSummary(pool, {
+    game,
+    roomCode: null,
+    summary: finishedGameSummary(game, { roomCode: null }),
+  });
+  assert.equal(second.duplicate, true);
+  assert.equal(second.id, first.id);
+  const stored = await listGameSummaries(pool);
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].id, first.id);
+  assert.equal(stored[0].roomCode, "8469");
+
+  const next = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: game.players,
+    stakeId: game.stakeId,
+    started: true,
+    playerIds: game.playerIds,
+    idLocked: game.idLocked,
+    hands: [{ id: "next-session-8469", kind: "draw" }],
+    substitutions: [],
+  });
+  const later = await saveGameSummary(pool, { game: next, roomCode: "8469" });
+  assert.equal(later.duplicate, undefined);
+  assert.equal(later.id, "session-8469-next-session-8469");
+  assert.equal((await listGameSummaries(pool)).length, 2);
+  await pool.end();
+});
+
+test("the records API treats a second device save without a room code as the same session", async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const game = canonicalGame({
+    version: 1,
+    ruleId: "guangdong",
+    players: ["東", "南", "西", "北"],
+    cap: 8,
+    stakeId: "256",
+    started: true,
+    hands: [
+      { id: "device-hand-1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, declaredFan: 3 },
+    ],
+    substitutions: [],
+  });
+  try {
+    const first = await fetch(`${server.url}/api/records`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ game, roomCode: "6203" }),
+    });
+    assert.equal(first.status, 201);
+    const firstBody = await first.json();
+    assert.equal(firstBody.id, "session-6203-device-hand-1");
+
+    const second = await fetch(`${server.url}/api/records`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        game,
+        roomCode: null,
+        summary: finishedGameSummary(game, { roomCode: null }),
+      }),
+    });
+    assert.equal(second.status, 201);
+    const secondBody = await second.json();
+    assert.equal(secondBody.duplicate, true);
+    assert.equal(secondBody.id, firstBody.id);
+
+    const listed = await fetch(`${server.url}/api/records`);
+    const view = await listed.json();
+    assert.equal(view.summaries.length, 1);
+    assert.equal(view.summaries[0].id, firstBody.id);
+  } finally {
+    await server.close();
+    await pool.end();
+  }
 });
