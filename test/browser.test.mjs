@@ -310,7 +310,7 @@ test("Guangdong caps still apply to 包自摸 and 10番封頂 keeps 9番", async
   }
 });
 
-test("mainland 10/20 包自摸 charges one player $30", { timeout: 90000 }, async () => {
+test("new mainland 10/20 包自摸 charges one player $60", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -334,20 +334,20 @@ test("mainland 10/20 包自摸 charges one player $30", { timeout: 90000 }, asyn
 
     await recordMainland(page, "包自摸", "東", "南");
     await page.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
-    await page.waitForFunction(() => document.body.innerText.includes("+$30"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$60"));
     const text = await page.evaluate(() => document.body.innerText);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
-    assert.equal(text.includes("−$30"), true);
-    assert.equal(text.includes("+$30"), true);
+    assert.equal(text.includes("−$60"), true);
+    assert.equal(text.includes("+$60"), true);
     assert.equal(stored.hands[0].winBy, "bao-self-draw");
     assert.equal(stored.hands[0].discarderId, 1);
-    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.hands[0].scoreVersion, 3);
 
     await clickButton(page, "結算");
     await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
     const settle = await page.evaluate(() => document.body.innerText);
-    assert.equal(settle.includes("+$30"), true);
-    assert.equal(settle.includes("−$30"), true);
+    assert.equal(settle.includes("+$60"), true);
+    assert.equal(settle.includes("−$60"), true);
     await clickButton(page, "關閉");
   } finally {
     await browser.close();
@@ -377,7 +377,7 @@ test("new mainland 20/40 包自摸 charges one player $120", { timeout: 90000 },
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
     assert.equal(text.includes("−$120"), true);
     assert.equal(stored.hands[0].winBy, "bao-self-draw");
-    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.hands[0].scoreVersion, 3);
     assert.equal(stored.stakeId, "20-40");
   } finally {
     await browser.close();
@@ -471,7 +471,7 @@ test("new mainland 20/40 雙響 charges the discarder $80", { timeout: 90000 }, 
     assert.equal(text.includes("+$40"), true);
     assert.equal(text.includes("−$80"), true);
     assert.deepEqual(stored.hands[0].winnerIds, [0, 2]);
-    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.hands[0].scoreVersion, 3);
   } finally {
     await browser.close();
     await server.close();
@@ -583,7 +583,7 @@ test("mainland mode records a kong immediately and a self-draw", async () => {
     await recordMainland(page, "自摸", "南");
     await page.waitForFunction(() => document.body.innerText.includes("南 自摸"));
     const gameText = await page.evaluate(() => document.body.innerText);
-    assert.equal(gameText.includes("+$30"), true);
+    assert.equal(gameText.includes("+$60"), true);
     assert.equal(gameText.includes("幾多番"), false);
   } finally {
     await browser.close();
@@ -884,8 +884,8 @@ test("mainland 即時賽果 shows the four current balances", async () => {
     await page.waitForFunction(() => document.body.innerText.includes("即時賽果"));
     const text = await page.evaluate(() => document.body.innerText);
     assert.equal(text.includes("西"), true);
-    assert.equal(text.includes("+$30"), true);
-    assert.equal(text.includes("−$10"), true);
+    assert.equal(text.includes("+$60"), true);
+    assert.equal(text.includes("−$20"), true);
   } finally {
     await browser.close();
     await server.close();
@@ -1008,7 +1008,7 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await recordMainland(host, "明槓", "東", "南");
     await host.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"));
     await guest.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"), { timeout: 8000 });
-    await guest.waitForFunction(() => document.body.innerText.includes("+$20"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("+$30"), { timeout: 8000 });
   } finally {
     await browser.close();
     await server.close();
@@ -1052,9 +1052,9 @@ test("two phones share a mainland 包自摸", { timeout: 90000 }, async () => {
     await recordMainland(host, "包自摸", "東", "南");
     await host.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
     await guest.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"), { timeout: 8000 });
-    await guest.waitForFunction(() => document.body.innerText.includes("+$30"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("+$60"), { timeout: 8000 });
     const guestText = await guest.evaluate(() => document.body.innerText);
-    assert.equal(guestText.includes("−$30"), true);
+    assert.equal(guestText.includes("−$60"), true);
   } finally {
     await browser.close();
     await server.close();
@@ -3671,8 +3671,8 @@ test("future mainland 20/40 games use the newly agreed self-draw and 明槓 amou
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
     assert.equal(text.includes("+$120"), true);
     assert.equal(text.includes("+$60"), true);
-    assert.equal(stored.hands[0].scoreVersion, 2);
-    assert.equal(stored.hands[1].scoreVersion, 2);
+    assert.equal(stored.hands[0].scoreVersion, 3);
+    assert.equal(stored.hands[1].scoreVersion, 3);
     assert.equal(stored.stakeId, "20-40");
   } finally {
     await browser.close();
@@ -3709,7 +3709,7 @@ test("an in-progress mainland 20/40 game keeps old hand amounts and uses new amo
     text = await page.evaluate(() => document.body.innerText);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
     assert.equal(stored.hands[0].scoreVersion, undefined);
-    assert.equal(stored.hands[1].scoreVersion, 2);
+    assert.equal(stored.hands[1].scoreVersion, 3);
     assert.equal(text.includes("+$20"), true);
     assert.equal(text.includes("+$100"), true);
     assert.equal(text.includes("−$60"), true);
@@ -3865,5 +3865,116 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
     await browser.close();
     await server.close();
     await pool.end();
+  }
+});
+
+test("future mainland 10/20 games use the newly agreed self-draw and 明槓 amounts", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainland(page, "自摸", "東");
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$60"));
+    await recordMainland(page, "明槓", "南", "西");
+    await page.waitForFunction(() => document.body.innerText.includes("南 明槓 · 西打出"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(text.includes("+$60"), true);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(stored.hands[0].scoreVersion, 3);
+    assert.equal(stored.hands[1].scoreVersion, 3);
+    assert.equal(stored.stakeId, "10-20");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("an in-progress mainland 10/20 game keeps old hand amounts and uses new amounts afterwards", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await seedStoredGame(page, server.url, {
+      version: 1,
+      ruleId: "mainland",
+      players: ["東", "南", "西", "北"],
+      stakeId: "10-20",
+      started: true,
+      hands: [
+        { id: "old-self", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 2 },
+      ],
+      substitutions: [],
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(text.includes("+$60"), false);
+    await recordMainland(page, "自摸", "南");
+    await page.waitForFunction(() => document.body.innerText.includes("南 自摸"));
+    text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.hands[1].scoreVersion, 3);
+    assert.equal(text.includes("+$10"), true);
+    assert.equal(text.includes("+$50"), true);
+    assert.equal(text.includes("−$30"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("correcting an old mainland 10/20 hand keeps the original scoreVersion 2 amounts", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await seedStoredGame(page, server.url, {
+      version: 1,
+      ruleId: "mainland",
+      players: ["東", "南", "西", "北"],
+      stakeId: "10-20",
+      started: true,
+      hands: [
+        { id: "old-bao", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 2 },
+      ],
+      substitutions: [],
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(text.includes("+$60"), false);
+    await page.click('button[aria-label="改正 東 食糊 · 南包自摸"]');
+    await page.waitForSelector(".sheet");
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
+    text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(text.includes("−$30"), true);
+    assert.equal(text.includes("+$60"), false);
+  } finally {
+    await browser.close();
+    await server.close();
   }
 });

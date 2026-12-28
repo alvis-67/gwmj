@@ -152,7 +152,7 @@ test("old Guangdong discard and self-draw hands still score as before", () => {
   assert.deepEqual(balancesOf(game), [0, -32, 48, -16]);
 });
 
-test("mainland 10/20 包自摸 charges one player $30", () => {
+test("already recorded mainland 10/20 包自摸 with scoreVersion 2 still charges $30", () => {
   const game = canonicalGame(mainland({
     hands: [
       { id: "bao", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 2 },
@@ -164,6 +164,20 @@ test("mainland 10/20 包自摸 charges one player $30", () => {
   assert.equal(scored.payments[0].amount, 30);
   assert.deepEqual(scored.deltas, [30, -30, 0, 0]);
   assert.deepEqual(balancesOf(game), [30, -30, 0, 0]);
+});
+
+test("new mainland 10/20 包自摸 charges one player $60", () => {
+  const game = canonicalGame(mainland({
+    hands: [
+      { id: "bao", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 3 },
+    ],
+  }));
+  const scored = scoreHand(game, game.hands[0]);
+  assert.equal(scored.payments.length, 1);
+  assert.equal(scored.payments[0].from, 1);
+  assert.equal(scored.payments[0].amount, 60);
+  assert.deepEqual(scored.deltas, [60, -60, 0, 0]);
+  assert.deepEqual(balancesOf(game), [60, -60, 0, 0]);
 });
 
 test("new mainland 20/40 包自摸 charges one player $120", () => {
@@ -261,7 +275,7 @@ test("future mainland 20/40 hands use the newly agreed amounts", () => {
   );
 });
 
-test("mainland 10/20 amounts stay the same even on newly recorded hands", () => {
+test("already recorded mainland 10/20 hands with scoreVersion 2 keep the previous amounts", () => {
   const game = canonicalGame(mainland({ stakeId: "10-20" }));
   assert.deepEqual(
     scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 2 }).deltas,
@@ -286,6 +300,50 @@ test("mainland 10/20 amounts stay the same even on newly recorded hands", () => 
   assert.deepEqual(
     scoreHand(game, { kind: "kong", kongBy: "added", playerId: 3, discarderId: null, scoreVersion: 2 }).deltas,
     [-10, -10, -10, 30],
+  );
+});
+
+test("future mainland 10/20 hands use the newly agreed amounts", () => {
+  const game = canonicalGame(mainland({ stakeId: "10-20" }));
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 3 }).deltas,
+    [60, -20, -20, -20],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, scoreVersion: 3 }).deltas,
+    [20, -20, 0, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 3 }).deltas,
+    [60, -60, 0, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "exposed", playerId: 2, discarderId: 3, scoreVersion: 3 }).deltas,
+    [0, 0, 30, -30],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "concealed", playerId: 1, discarderId: null, scoreVersion: 3 }).deltas,
+    [-20, 60, -20, -20],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "added", playerId: 3, discarderId: null, scoreVersion: 3 }).deltas,
+    [-10, -10, -10, 30],
+  );
+});
+
+test("future mainland 20/40 hands keep the scoreVersion 2 amounts on scoreVersion 3", () => {
+  const game = canonicalGame(mainland({ stakeId: "20-40" }));
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 3 }).deltas,
+    [120, -40, -40, -40],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 3 }).deltas,
+    [120, -120, 0, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "exposed", playerId: 2, discarderId: 3, scoreVersion: 3 }).deltas,
+    [0, 0, 60, -60],
   );
 });
 

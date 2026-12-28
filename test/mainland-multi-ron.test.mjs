@@ -101,7 +101,7 @@ test("old mainland 20/40 雙響 still uses $40 per winner", () => {
   );
 });
 
-test("mainland 包自摸 amounts stay the same", () => {
+test("mainland 包自摸 amounts stay the same on already recorded scoreVersion 2 hands", () => {
   const ten = canonicalGame(mainland({ stakeId: "10-20" }));
   const forty = canonicalGame(mainland({ stakeId: "20-40" }));
   assert.deepEqual(
@@ -111,6 +111,40 @@ test("mainland 包自摸 amounts stay the same", () => {
   assert.deepEqual(
     scoreHand(forty, { kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 2 }).deltas,
     [120, -120, 0, 0],
+  );
+});
+
+test("new mainland 10/20 雙響 and 三響 still charge $20 per winner", () => {
+  const game = canonicalGame(mainland({ stakeId: "10-20" }));
+  assert.deepEqual(
+    scoreHand(game, {
+      kind: "win",
+      winnerId: 0,
+      winnerIds: [0, 2],
+      winBy: "discard",
+      discarderId: 1,
+      scoreVersion: 3,
+    }).deltas,
+    [20, -40, 20, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, {
+      kind: "win",
+      winnerId: 0,
+      winnerIds: [0, 2, 3],
+      winBy: "discard",
+      discarderId: 1,
+      scoreVersion: 3,
+    }).deltas,
+    [20, -60, 20, 20],
+  );
+});
+
+test("new mainland 10/20 包自摸 charges $60", () => {
+  const ten = canonicalGame(mainland({ stakeId: "10-20" }));
+  assert.deepEqual(
+    scoreHand(ten, { kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 3 }).deltas,
+    [60, -60, 0, 0],
   );
 });
 
