@@ -139,7 +139,19 @@ test("old games without avatars still canonicalise, and photos stay with the sea
   assert.equal(withPhoto.avatars[1], null);
   assert.equal(withPhoto.avatars[3], SAMPLE_AVATAR);
   assert.equal(withPhoto.substitutions[0].leftAvatar, SAMPLE_AVATAR);
+  const withBackup = canonicalGame(game({
+    substitutions: [{
+      id: "s1",
+      at: 0,
+      seat: 1,
+      left: "南",
+      leftAvatar: SAMPLE_AVATAR,
+      leftSeatBackup: { name: "南", avatar: SAMPLE_AVATAR },
+    }],
+  }));
+  assert.deepEqual(withBackup.substitutions[0].leftSeatBackup, { name: "南", avatar: SAMPLE_AVATAR });
   assert.deepEqual(canonicalGame(withPhoto), withPhoto);
+  assert.deepEqual(canonicalGame(withBackup), withBackup);
   const mainland = canonicalGame({
     version: 1,
     ruleId: "mainland",
