@@ -159,7 +159,116 @@ test("logged-in seating hides 設定 ID and default player names, then shows the
   }
 });
 
-test("logged-in seat picker still shows saved seat photos", { timeout: 90000 }, async () => {
+async function takeLoggedInPhoto(page, name) {
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("button")].some((button) => {
+      const label = button.getAttribute("aria-label") || "";
+      return label === `影相 ${player}` || label === `重影 ${player}`;
+    });
+  }, {}, name);
+  await page.evaluate((player) => {
+    const button = [...document.querySelectorAll("button")].find((el) => {
+      const label = el.getAttribute("aria-label") || "";
+      return label === `影相 ${player}` || label === `重影 ${player}`;
+    });
+    button.click();
+  }, name);
+  await page.waitForFunction(() => document.body.innerText.includes("影低") || document.body.innerText.includes("由相簿揀"), { timeout: 15000 });
+  const live = await page.evaluate(() => document.body.innerText.includes("影低"));
+  if (live) {
+    await clickButton(page, "影低");
+  } else {
+    await page.waitForSelector("input[data-avatar-file]", { visible: false });
+    await page.evaluate(async () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#c0392b";
+      ctx.fillRect(0, 0, 48, 48);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      const file = new File([blob], "face.jpg", { type: "image/jpeg" });
+      const input = document.querySelector("input[data-avatar-file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("img")].some((img) => img.alt === `${player} 頭像`);
+  }, {}, name);
+}
+
+test("logged-in pre-start screen still offers 影相 and saves the photo", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await openSetup(page, server.url);
+    await seedHomeLogin(page, { id: "HOME1", nickname: "阿東" });
+    await seedGame(page, blankSetup({
+      avatars: [avatar, avatar, null, null],
+    }));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[aria-label="坐底 東"]');
+    const beforeSit = await page.evaluate(() => ({
+      photoButtons: [...document.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")).filter((label) => label && (label.startsWith("影相 ") || label.startsWith("重影 "))),
+      eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+      southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+      empties: [...document.querySelectorAll(".seat-empty")].map((el) => el.textContent),
+      homeButtons: [...document.querySelectorAll(".home-account-actions button")].map((button) => button.textContent.trim()),
+      hasSetId: document.body.innerText.includes("設定 ID"),
+    }));
+    assert.equal(beforeSit.photoButtons.some((label) => label === "影相 阿東"), true);
+    assert.equal(beforeSit.eastPhoto, "");
+    assert.equal(beforeSit.southPhoto, "");
+    assert.deepEqual(beforeSit.empties, ["空位", "空位", "空位", "空位"]);
+    assert.deepEqual(beforeSit.homeButtons, ["設定", "個人紀錄", "排名榜", "登出"]);
+    assert.equal(beforeSit.hasSetId, false);
+
+    await takeLoggedInPhoto(page, "阿東");
+    const afterPhoto = await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
+      const profile = JSON.parse(localStorage.getItem("gd-mahjong:player-profiles") || "null");
+      return {
+        homePhoto: document.querySelector('.seat-home-photo img')?.getAttribute("src") || "",
+        eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+        profilePhoto: profile?.HOME1?.avatar || "",
+        storedAvatars: stored?.avatars || null,
+      };
+    });
+    assert.equal(Boolean(afterPhoto.homePhoto), true);
+    assert.equal(afterPhoto.eastPhoto, "");
+    assert.equal(afterPhoto.profilePhoto, afterPhoto.homePhoto);
+    assert.equal(afterPhoto.storedAvatars?.[0] || null, avatar);
+
+    await page.click('button[aria-label="坐底 東"]');
+    await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "阿東");
+    const afterSit = await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
+      return {
+        eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+        southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+        photoButtons: [...document.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")).filter((label) => label && (label.startsWith("影相 ") || label.startsWith("重影 "))),
+        stored,
+      };
+    });
+    assert.equal(afterSit.eastPhoto, afterPhoto.homePhoto);
+    assert.equal(afterSit.southPhoto, "");
+    assert.equal(afterSit.photoButtons.some((label) => label === "重影 阿東"), true);
+    assert.equal(afterSit.stored.avatars[0], afterPhoto.homePhoto);
+    assert.equal(afterSit.stored.playerIds[0], "HOME1");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("logged-in sit shows the ID saved photo and cannot change another seated player's photo", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -170,35 +279,33 @@ test("logged-in seat picker still shows saved seat photos", { timeout: 90000 }, 
     await openSetup(page, server.url);
     await seedHomeLogin(page, { id: "HOME1", nickname: "阿東", photo: avatar });
     await seedGame(page, blankSetup({
-      avatars: [avatar, avatar, null, null],
+      players: ["東", "阿南", "西", "北"],
+      playerIds: [null, "MING", null, null],
+      idLocked: [false, true, false, false],
+      avatars: [null, avatar, null, null],
     }));
     await page.reload({ waitUntil: "domcontentloaded" });
-    await page.waitForSelector('button[aria-label="坐底 東"]');
-    const beforeSit = await page.evaluate(() => ({
-      eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+    await page.waitForSelector('button[aria-label="坐底 南"]');
+    const before = await page.evaluate(() => ({
       southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
-      westPhoto: document.querySelector('button[aria-label="坐底 西"] img')?.getAttribute("src") || "",
-      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
-      homeButtons: [...document.querySelectorAll(".home-account-actions button")].map((button) => button.textContent.trim()),
+      southButtons: [...document.querySelectorAll('button[aria-label="坐底 南"]')].length,
+      photoButtons: [...document.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")).filter((label) => label && (label.startsWith("影相 ") || label.startsWith("重影 "))),
     }));
-    assert.equal(beforeSit.eastPhoto, avatar);
-    assert.equal(beforeSit.southPhoto, avatar);
-    assert.equal(beforeSit.westPhoto, "");
-    assert.equal(beforeSit.stored.avatars[0], avatar);
-    assert.equal(beforeSit.stored.avatars[1], avatar);
-    assert.deepEqual(beforeSit.homeButtons, ["設定", "個人紀錄", "排名榜", "登出"]);
+    assert.equal(before.southPhoto, avatar);
+    assert.equal(before.photoButtons.includes("重影 阿南"), false);
+    assert.equal(before.photoButtons.includes("影相 阿南"), false);
 
     await page.click('button[aria-label="坐底 東"]');
     await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "阿東");
-    const afterSit = await page.evaluate(() => ({
+    const after = await page.evaluate(() => ({
       eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
       southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
       stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
     }));
-    assert.equal(afterSit.eastPhoto, avatar);
-    assert.equal(afterSit.southPhoto, avatar);
-    assert.equal(afterSit.stored.avatars[0], avatar);
-    assert.equal(afterSit.stored.avatars[1], avatar);
+    assert.equal(after.eastPhoto, avatar);
+    assert.equal(after.southPhoto, avatar);
+    assert.equal(after.stored.avatars[0], avatar);
+    assert.equal(after.stored.avatars[1], avatar);
   } finally {
     await browser.close();
     await server.close();
