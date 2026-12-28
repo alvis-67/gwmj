@@ -3423,13 +3423,8 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
     assert.equal(rankingText.includes("5678"), false);
     await clickButton(page, "關閉");
 
-    const eastName = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
-    await page.click(`button[aria-label="玩家 ID ${eastName}"]`);
-    await page.waitForSelector(`input[aria-label="玩家 ID ${eastName}"]`);
-    await page.type(`input[aria-label="玩家 ID ${eastName}"]`, "HOME1");
-    await page.type(`input[aria-label="PIN ${eastName}"]`, "1234");
-    await clickButton(page, "鎖定 ID");
-    await clickButton(page, "確定");
+    await page.waitForSelector('button[aria-label="坐底 東"]');
+    await page.click('button[aria-label="坐底 東"]');
     await page.waitForFunction(() => {
       const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
       return stored?.playerIds?.[0] === "HOME1" && stored?.players?.[0] === "阿東" && stored?.payme?.[0] === "https://payme.hsbc/homepay";
