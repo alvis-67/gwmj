@@ -1347,18 +1347,20 @@ function O({
                 children: [
                   w.jsx(`h2`, { id: `names-heading`, children: `坐位` }),
                   w.jsx(`p`, { className: `hint`, children: `撳東、南、西、北其中一個位坐底。等齊4人就可以開始。` }),
-                  w.jsxs(`div`, {
-                    className: `seat-home-photo`,
-                    children: [
-                      w.jsx(GwmjPhotoButton, {
-                        name: homeName,
-                        src: homeAvatar,
-                        size: `setup`,
-                        onClick: () => setPhotoSeat(`home`),
-                      }),
-                      w.jsx(`span`, { className: `seat-home-name`, children: homeName }),
-                    ],
-                  }),
+                  homeSeat < 0
+                    ? w.jsxs(`div`, {
+                        className: `seat-home-photo`,
+                        children: [
+                          w.jsx(GwmjPhotoButton, {
+                            name: homeName,
+                            src: homeAvatar,
+                            size: `setup`,
+                            onClick: () => setPhotoSeat(`home`),
+                          }),
+                          w.jsx(`span`, { className: `seat-home-name`, children: homeName }),
+                        ],
+                      })
+                    : null,
                   w.jsx(`div`, {
                     className: `seat-grid`,
                     children: SEAT_WINDS.map((wind, seat) => {
@@ -1387,7 +1389,7 @@ function O({
                               },
                               children: [
                                 w.jsx(`span`, { className: `seat-wind`, children: wind }),
-                                display ? w.jsx(GwmjAvatarFace, { src: avatar, name: display, size: `setup` }) : null,
+                                display && !mine ? w.jsx(GwmjAvatarFace, { src: avatar, name: display, size: `setup` }) : null,
                                 display
                                   ? w.jsx(`span`, { className: `seat-player`, children: display })
                                   : w.jsx(`span`, { className: `seat-empty`, children: `空位` }),

@@ -139,7 +139,7 @@ test("logged-in seating hides 設定 ID and default player names, then shows the
       const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
       return {
         name: document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent || "",
-        photo: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+        photo: document.querySelector('.seat-pick.is-self img')?.getAttribute("src") || "",
         startDisabled: document.querySelector(".dock button.btn-primary")?.disabled ?? null,
         stored,
       };
@@ -237,12 +237,14 @@ test("logged-in pre-start screen still offers 影相 and saves the photo", { tim
       return {
         homePhoto: document.querySelector('.seat-home-photo img')?.getAttribute("src") || "",
         eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+        photoCount: document.querySelectorAll("img[alt$='頭像']").length,
         profilePhoto: profile?.HOME1?.avatar || "",
         storedAvatars: stored?.avatars || null,
       };
     });
     assert.equal(Boolean(afterPhoto.homePhoto), true);
     assert.equal(afterPhoto.eastPhoto, "");
+    assert.equal(afterPhoto.photoCount, 1);
     assert.equal(afterPhoto.profilePhoto, afterPhoto.homePhoto);
     assert.equal(afterPhoto.storedAvatars?.[0] || null, avatar);
 
@@ -251,15 +253,19 @@ test("logged-in pre-start screen still offers 影相 and saves the photo", { tim
     const afterSit = await page.evaluate(() => {
       const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
       return {
-        eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+        eastPhoto: document.querySelector('.seat-pick.is-self img')?.getAttribute("src") || "",
         southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+        photoCount: document.querySelectorAll("img[alt$='頭像']").length,
+        homePhotoControls: document.querySelectorAll(".seat-home-photo").length,
         photoButtons: [...document.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")).filter((label) => label && (label.startsWith("影相 ") || label.startsWith("重影 "))),
         stored,
       };
     });
     assert.equal(afterSit.eastPhoto, afterPhoto.homePhoto);
     assert.equal(afterSit.southPhoto, "");
-    assert.equal(afterSit.photoButtons.some((label) => label === "重影 阿東"), true);
+    assert.equal(afterSit.photoCount, 1);
+    assert.equal(afterSit.homePhotoControls, 0);
+    assert.deepEqual(afterSit.photoButtons, ["重影 阿東"]);
     assert.equal(afterSit.stored.avatars[0], afterPhoto.homePhoto);
     assert.equal(afterSit.stored.playerIds[0], "HOME1");
   } finally {
@@ -298,11 +304,13 @@ test("logged-in sit shows the ID saved photo and cannot change another seated pl
     await page.click('button[aria-label="坐底 東"]');
     await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "阿東");
     const after = await page.evaluate(() => ({
-      eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+      eastPhoto: document.querySelector('.seat-pick.is-self img')?.getAttribute("src") || "",
       southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+      photoCount: document.querySelectorAll("img[alt$='頭像']").length,
       stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
     }));
     assert.equal(after.eastPhoto, avatar);
+    assert.equal(after.photoCount, 2);
     assert.equal(after.southPhoto, avatar);
     assert.equal(after.stored.avatars[0], avatar);
     assert.equal(after.stored.avatars[1], avatar);
