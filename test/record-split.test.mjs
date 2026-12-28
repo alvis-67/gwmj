@@ -48,14 +48,16 @@ function mainlandGame(overrides = {}) {
   });
 }
 
-function loadClientRecords() {
+function loadClientRecords(options = {}) {
   const source = fs.readFileSync(path.join(root, "stats.js"), "utf8");
+  const store = { ...(options.store || {}) };
   const sandbox = {
     localStorage: {
-      getItem() { return null; },
-      setItem() {},
+      getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+      setItem(key, value) { store[key] = String(value); },
     },
-    fetch() {
+    fetch(url) {
+      if (typeof options.fetch === "function") return options.fetch(url);
       return Promise.resolve({ ok: false, json: async () => ({}) });
     },
   };
@@ -69,7 +71,20 @@ function loadClientRecords() {
   };
   vm.createContext(sandbox);
   vm.runInContext(source, sandbox);
+  sandbox.gwmjRecords.__store = store;
   return sandbox.gwmjRecords;
+}
+
+function remoteRecordsFetch(summaries) {
+  return (url) => {
+    if (String(url).includes("/api/sync")) {
+      return Promise.resolve({ ok: true, json: async () => ({ available: true }) });
+    }
+    if (String(url).includes("/api/records")) {
+      return Promise.resolve({ ok: true, json: async () => ({ summaries }) });
+    }
+    return Promise.resolve({ ok: false, json: async () => ({}) });
+  };
 }
 
 test("lifetime, monthly, and yearly totals stay separate for Guangdong and mainland", () => {
@@ -303,4 +318,43 @@ test("client record helpers match the server split and hand lines", () => {
   assert.equal(clientLife.exposedKongs, serverLife.exposedKongs);
   assert.equal(clientLife.concealedKongs, serverLife.concealedKongs);
   assert.equal(clientLife.addedKongs, serverLife.addedKongs);
+});
+
+test("user ID records hide a leftover local copy of the same saved session", async () => {
+  const game = canonicalGame(fixture);
+  const remote = finishedGameSummary(game, {
+    finishedAt: "2026-12-27T20:51:38.610Z",
+    roomCode: "8469",
+  });
+  const localDuplicate = finishedGameSummary(game, {
+    finishedAt: "2026-12-27T20:51:38.610Z",
+    roomCode: null,
+  });
+  const other = finishedGameSummary(mainlandGame({
+    hands: [{ id: "other-session-hand", kind: "draw" }],
+    playerIds: ["ALVISY", "MING", "SAI", "BAK"],
+  }), {
+    finishedAt: "2026-12-28T00:00:00.000Z",
+    roomCode: "1111",
+  });
+  assert.equal(remote.id, "session-8469-cc4be11f-6085-4405-8a1e-6d470252bbe1");
+  assert.equal(localDuplicate.id, "session-local-cc4be11f-6085-4405-8a1e-6d470252bbe1");
+
+  const client = loadClientRecords({
+    store: { "gd-mahjong:records": JSON.stringify([localDuplicate, other]) },
+    fetch: remoteRecordsFetch([remote]),
+  });
+  const view = await client.loadPlayerRecords("ALVISY");
+  assert.deepEqual([...view.summaries.map((row) => row.id)], [remote.id, other.id]);
+  assert.equal(view.summaries[0].hands.length, 122);
+  assert.equal(view.byRule.mainland.lifetime.wins, 27);
+  const stored = JSON.parse(client.__store["gd-mahjong:records"]);
+  assert.deepEqual(stored.map((row) => row.id), [remote.id, other.id]);
+
+  const offline = loadClientRecords({
+    store: { "gd-mahjong:records": JSON.stringify([remote, localDuplicate, other]) },
+  });
+  const offlineView = await offline.loadPlayerRecords("ALVISY");
+  assert.deepEqual([...offlineView.summaries.map((row) => row.id)], [remote.id, other.id]);
+  assert.equal(offlineView.byRule.mainland.lifetime.wins, 27);
 });

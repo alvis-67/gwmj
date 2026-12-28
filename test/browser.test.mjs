@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
+import { canonicalGame } from "../lib/game-state.mjs";
+import { finishedGameSummary } from "../lib/stats.mjs";
 import { openDatabase, startApp } from "./support.mjs";
+
+const room8469 = JSON.parse(fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "room-8469.json"),
+  "utf8",
+));
 
 const chrome = process.env.CHROME_PATH || "/usr/local/bin/google-chrome";
 
@@ -3072,6 +3082,61 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     assert.equal(records.byRule.mainland.lifetime.exposedKongs, 1);
     assert.equal(records.byRule.mainland.lifetime.concealedKongs, 1);
     assert.equal(records.byRule.mainland.lifetime.addedKongs, 1);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("user ID records hide a leftover local duplicate of room 8469", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  const game = canonicalGame(room8469);
+  const remote = finishedGameSummary(game, {
+    finishedAt: "2026-12-27T20:51:38.610Z",
+    roomCode: "8469",
+  });
+  const localDuplicate = finishedGameSummary(game, {
+    finishedAt: "2026-12-27T20:51:38.610Z",
+    roomCode: null,
+  });
+  try {
+    const saved = await fetch(`${server.url}/api/records`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ game, roomCode: "8469", summary: remote }),
+    });
+    assert.equal(saved.status, 201);
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.evaluate((duplicate) => {
+      localStorage.setItem("gd-mahjong:records", JSON.stringify([duplicate]));
+    }, localDuplicate);
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await lockPlayerId(page, "東", "ALVISY");
+    await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
+    await clickButton(page, "睇長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVISY"));
+    const sheet = await page.evaluate(() => document.body.innerText);
+    const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVISY"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:records") || "[]"));
+    assert.equal(records.summaries.length, 1);
+    assert.equal(records.summaries[0].id, remote.id);
+    assert.equal(records.summaries[0].hands.length, 122);
+    assert.equal(records.byRule.mainland.lifetime.wins, 27);
+    assert.equal((sheet.match(/房 8469/g) || []).length, 1);
+    assert.equal(sheet.includes("食糊鋪數 27"), true);
+    assert.equal(sheet.includes("食糊鋪數 54"), false);
+    assert.deepEqual(stored.map((row) => row.id), [remote.id]);
   } finally {
     await browser.close();
     await server.close();
