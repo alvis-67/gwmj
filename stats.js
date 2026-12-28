@@ -267,7 +267,7 @@
         record.seatPlayerIds = [0, 1, 2, 3].map(function (seat) {
           return playerIdAtHand(game, seat, index);
         });
-        if (hand.scoreVersion === 2) record.scoreVersion = 2;
+        if (hand.scoreVersion === 2 || hand.scoreVersion === 3) record.scoreVersion = hand.scoreVersion;
         return record;
       }),
       players: stats.players.map(function (row) {

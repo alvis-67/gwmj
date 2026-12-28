@@ -86,11 +86,13 @@ test("schema accepts a room and rejects a stale write", async () => {
     hands: [
       ...kongSaved.state.hands,
       { id: "h-bao", kind: "win", winnerId: 1, winBy: "bao-self-draw", discarderId: 2, scoreVersion: 2 },
+      { id: "h-bao-new", kind: "win", winnerId: 1, winBy: "bao-self-draw", discarderId: 2, scoreVersion: 3 },
     ],
   });
   assert.equal(baoSavedMainland.state.hands[1].winBy, "bao-self-draw");
   assert.equal(baoSavedMainland.state.hands[1].discarderId, 2);
   assert.equal(baoSavedMainland.state.hands[1].scoreVersion, 2);
+  assert.equal(baoSavedMainland.state.hands[2].scoreVersion, 3);
   const mainlandReload = await getRoom(pool, mainland.code);
   assert.equal(mainlandReload.state.hands[1].winBy, "bao-self-draw");
 
