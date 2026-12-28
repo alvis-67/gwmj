@@ -110,6 +110,23 @@ test("already saved room 8469 summaries keep their stored totals after the 20/40
   await pool.end();
 });
 
+test("past mainland totals stay the same after 包自摸 scoring is added", () => {
+  const before = JSON.stringify(fixture);
+  const game = canonicalGame(fixture);
+  assert.equal(game.hands.some((hand) => hand.winBy === "bao-self-draw"), false);
+  assert.deepEqual(balancesOf(game), [460, -140, -20, -300]);
+  const summary = finishedGameSummary(game, {
+    id: "session-8469-bao-check",
+    finishedAt: "2026-12-27T00:00:00.000Z",
+    roomCode: "8469",
+  });
+  const byId = moneyById(summary);
+  for (const [id, money] of Object.entries(ROOM_8469_TOTALS)) {
+    assert.equal(byId[id], money, id);
+  }
+  assert.equal(JSON.stringify(fixture), before);
+});
+
 test("an in-progress mainland 20/40 session keeps old hands and scores later hands with the new amounts", () => {
   const game = canonicalGame(mainland({
     hands: [

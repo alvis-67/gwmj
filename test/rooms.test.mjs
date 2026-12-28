@@ -81,6 +81,18 @@ test("schema accepts a room and rejects a stale write", async () => {
   });
   assert.equal(kongSaved.state.ruleId, "mainland");
   assert.equal(kongSaved.state.hands[0].kind, "kong");
+  const baoSavedMainland = await updateRoom(pool, mainland.code, kongSaved.version, {
+    ...kongSaved.state,
+    hands: [
+      ...kongSaved.state.hands,
+      { id: "h-bao", kind: "win", winnerId: 1, winBy: "bao-self-draw", discarderId: 2, scoreVersion: 2 },
+    ],
+  });
+  assert.equal(baoSavedMainland.state.hands[1].winBy, "bao-self-draw");
+  assert.equal(baoSavedMainland.state.hands[1].discarderId, 2);
+  assert.equal(baoSavedMainland.state.hands[1].scoreVersion, 2);
+  const mainlandReload = await getRoom(pool, mainland.code);
+  assert.equal(mainlandReload.state.hands[1].winBy, "bao-self-draw");
 
   const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
   const pictured = await updateRoom(pool, created.code, 3, {

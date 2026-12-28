@@ -244,6 +244,12 @@ test("record hand lines name the winner separately from the discarder", () => {
   }), "西 食糊 10番 · 東包自摸");
   assert.equal(recordHandLine({
     kind: "win",
+    winner: "東",
+    winBy: "bao-self-draw",
+    discarder: "南",
+  }), "東 食糊 · 南包自摸");
+  assert.equal(recordHandLine({
+    kind: "win",
     winner: "南",
     winBy: "discard",
     discarder: "東",

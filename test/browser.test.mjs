@@ -116,7 +116,7 @@ async function recordMainland(page, kind, player, extra) {
   await page.click(`.sheet button[aria-label="${kind}"]`);
   await page.click(`.sheet button[aria-label="${player}"]`);
   if (extra) {
-    const discardLabel = kind === "明槓" ? `${extra} 打出` : `${extra} 出銃`;
+    const discardLabel = kind === "明槓" ? `${extra} 打出` : kind === "包自摸" ? `${extra} 包自摸` : `${extra} 出銃`;
     await page.click(`.sheet button[aria-label="${discardLabel}"]`);
   }
   await clickButton(page, "確認入帳");
@@ -299,7 +299,7 @@ test("Guangdong caps still apply to 包自摸 and 10番封頂 keeps 9番", async
   }
 });
 
-test("mainland recording still has no 包自摸 choice", async () => {
+test("mainland 10/20 包自摸 charges one player $30", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -316,9 +316,58 @@ test("mainland recording still has no 包自摸 choice", async () => {
     await clickButton(page, "記一筆");
     await page.waitForSelector(".sheet");
     const sheetText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
-    assert.equal(sheetText.includes("包自摸"), false);
+    assert.equal(sheetText.includes("包自摸"), true);
     assert.equal(sheetText.includes("自摸"), true);
     assert.equal(sheetText.includes("出銃"), true);
+    await clickButton(page, "關閉");
+
+    await recordMainland(page, "包自摸", "東", "南");
+    await page.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$30"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(text.includes("−$30"), true);
+    assert.equal(text.includes("+$30"), true);
+    assert.equal(stored.hands[0].winBy, "bao-self-draw");
+    assert.equal(stored.hands[0].discarderId, 1);
+    assert.equal(stored.hands[0].scoreVersion, 2);
+
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const settle = await page.evaluate(() => document.body.innerText);
+    assert.equal(settle.includes("+$30"), true);
+    assert.equal(settle.includes("−$30"), true);
+    await clickButton(page, "關閉");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("new mainland 20/40 包自摸 charges one player $120", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "20/40");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainland(page, "包自摸", "西", "北");
+    await page.waitForFunction(() => document.body.innerText.includes("西 食糊 · 北包自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$120"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(text.includes("−$120"), true);
+    assert.equal(stored.hands[0].winBy, "bao-self-draw");
+    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.stakeId, "20-40");
   } finally {
     await browser.close();
     await server.close();
@@ -815,6 +864,52 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await host.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"));
     await guest.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"), { timeout: 8000 });
     await guest.waitForFunction(() => document.body.innerText.includes("+$20"), { timeout: 8000 });
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("two phones share a mainland 包自摸", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+    await host.goto(server.url, { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(host, "大陸牌");
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room=") && Boolean(document.querySelector("img.site-banner")));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    assert.match(code, /^[0-9]{4}$/);
+
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
+    await guest.waitForFunction(() => location.search.includes("room="), { timeout: 8000 });
+
+    await clickButton(host, "開始計分");
+    await host.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await guest.waitForFunction(() => document.body.innerText.includes("記一筆"), { timeout: 8000 });
+    await recordMainland(host, "包自摸", "東", "南");
+    await host.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"));
+    await guest.waitForFunction(() => document.body.innerText.includes("東 食糊 · 南包自摸"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("+$30"), { timeout: 8000 });
+    const guestText = await guest.evaluate(() => document.body.innerText);
+    assert.equal(guestText.includes("−$30"), true);
   } finally {
     await browser.close();
     await server.close();

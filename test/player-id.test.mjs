@@ -240,6 +240,28 @@ test("mainland stats count wins only", () => {
   assert.equal(stats.players.find((row) => row.id === "ALVIS").fan9, 0);
 });
 
+test("mainland current-game stats count 包自摸 as an 出銃 win", () => {
+  const state = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    playerIds: ["ALVIS", "MING", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 2 },
+    ],
+    substitutions: [],
+  });
+  const stats = currentGameStats(state);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").wins, 1);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").discardWins, 1);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").selfDrawWins, 0);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").money, 30);
+  assert.equal(stats.players.find((row) => row.id === "MING").money, -30);
+});
+
 test("starting a new game keeps the finished-game summary for month and year stats", async () => {
   const pool = openDatabase();
   const state = canonicalGame(game({
