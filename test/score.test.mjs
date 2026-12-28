@@ -176,7 +176,7 @@ test("mainland 10/20 pays the agreed win and kong amounts", () => {
   );
 });
 
-test("mainland 20/40 doubles the 10/20 amounts", () => {
+test("saved mainland 20/40 hands without a score version keep the previous amounts", () => {
   const game = canonicalGame(mainland({ stakeId: "20-40" }));
   assert.deepEqual(
     scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null }).deltas,
@@ -197,6 +197,54 @@ test("mainland 20/40 doubles the 10/20 amounts", () => {
   assert.deepEqual(
     scoreHand(game, { kind: "kong", kongBy: "added", playerId: 3, discarderId: null }).deltas,
     [-20, -20, -20, 60],
+  );
+});
+
+test("future mainland 20/40 hands use the newly agreed amounts", () => {
+  const game = canonicalGame(mainland({ stakeId: "20-40" }));
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 2 }).deltas,
+    [120, -40, -40, -40],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, scoreVersion: 2 }).deltas,
+    [40, -40, 0, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "exposed", playerId: 2, discarderId: 3, scoreVersion: 2 }).deltas,
+    [0, 0, 60, -60],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "concealed", playerId: 1, discarderId: null, scoreVersion: 2 }).deltas,
+    [-40, 120, -40, -40],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "added", playerId: 3, discarderId: null, scoreVersion: 2 }).deltas,
+    [-20, -20, -20, 60],
+  );
+});
+
+test("mainland 10/20 amounts stay the same even on newly recorded hands", () => {
+  const game = canonicalGame(mainland({ stakeId: "10-20" }));
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null, scoreVersion: 2 }).deltas,
+    [30, -10, -10, -10],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "win", winnerId: 0, winBy: "discard", discarderId: 1, scoreVersion: 2 }).deltas,
+    [20, -20, 0, 0],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "exposed", playerId: 2, discarderId: 3, scoreVersion: 2 }).deltas,
+    [0, 0, 20, -20],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "concealed", playerId: 1, discarderId: null, scoreVersion: 2 }).deltas,
+    [-20, 60, -20, -20],
+  );
+  assert.deepEqual(
+    scoreHand(game, { kind: "kong", kongBy: "added", playerId: 3, discarderId: null, scoreVersion: 2 }).deltas,
+    [-10, -10, -10, 30],
   );
 });
 

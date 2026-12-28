@@ -101,7 +101,23 @@ test("canonical mainland game keeps wins and kongs, and rejects fan hands", () =
   assert.equal(state.ruleId, "mainland");
   assert.equal(state.hands[0].kongBy, "exposed");
   assert.equal(state.hands[1].winBy, "self-draw");
+  assert.equal(state.hands[0].scoreVersion, undefined);
   assert.equal(state.substitutions[0].at, 1);
+  const future = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "20-40",
+    started: true,
+    hands: [
+      { id: "k1", kind: "kong", kongBy: "exposed", playerId: 1, discarderId: 0, scoreVersion: 2 },
+      { id: "h1", kind: "win", winnerId: 2, winBy: "self-draw", discarderId: null, scoreVersion: 2 },
+    ],
+    substitutions: [],
+  });
+  assert.equal(future.hands[0].scoreVersion, 2);
+  assert.equal(future.hands[1].scoreVersion, 2);
+  assert.deepEqual(canonicalGame(future), future);
   assert.equal(canonicalGame({
     version: 1,
     ruleId: "mainland",
