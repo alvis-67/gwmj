@@ -392,7 +392,7 @@ test("a seat taken by another ID cannot be taken, and a seated ID can move", { t
   }
 });
 
-test("homepage logout returns the classic setup screen and keeps the seated ID", { timeout: 90000 }, async () => {
+test("lobby homepage logout clears the seated user from that seat", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -401,25 +401,90 @@ test("homepage logout returns the classic setup screen and keeps the seated ID",
       throw err;
     });
     await openSetup(page, server.url);
-    await seedHomeLogin(page, { id: "HOME1", nickname: "阿東" });
+    await seedHomeLogin(page, { id: "HOME1", nickname: "阿南", payme: "https://payme.hsbc/homepay", photo: avatar });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForSelector('button[aria-label="坐底 南"]');
     await page.click('button[aria-label="坐底 南"]');
-    await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "阿東");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "阿南");
     await clickButton(page, "登出");
     await page.waitForFunction(() => document.body.innerText.includes("未登入 ID"));
-    const setup = await page.evaluate(() => ({
-      text: document.body.innerText,
-      names: [...document.querySelectorAll("label.name-field input")].map((input) => input.value),
-      startDisabled: document.querySelector(".dock button.btn-primary")?.disabled ?? null,
-      seats: document.querySelectorAll("button[aria-label^='坐底 ']").length,
-    }));
+    const setup = await page.evaluate(() => {
+      const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
+      const profile = JSON.parse(localStorage.getItem("gd-mahjong:player-profiles") || "{}").HOME1;
+      return {
+        text: document.body.innerText,
+        names: [...document.querySelectorAll("label.name-field input")].map((input) => input.value),
+        idButtons: [...document.querySelectorAll("button")].map((button) => button.textContent.trim()).filter((label) => label === "HOME1" || label === "設定 ID"),
+        photos: [...document.querySelectorAll("img[alt$='頭像']")].map((img) => img.alt),
+        startDisabled: document.querySelector(".dock button.btn-primary")?.disabled ?? null,
+        seats: document.querySelectorAll("button[aria-label^='坐底 ']").length,
+        stored,
+        profile,
+        homeId: localStorage.getItem("gd-mahjong:home-id"),
+      };
+    });
     assert.equal(setup.seats, 0);
     assert.equal(setup.text.includes("設定 ID"), true);
     assert.equal(setup.text.includes("玩家一"), true);
-    assert.deepEqual(setup.names, ["東", "阿東", "西", "北"]);
-    assert.equal(setup.text.includes("HOME1"), true);
+    assert.deepEqual(setup.names, ["東", "南", "西", "北"]);
+    assert.equal(setup.text.includes("阿南"), false);
+    assert.equal(setup.text.includes("HOME1"), false);
+    assert.deepEqual(setup.idButtons, ["設定 ID", "設定 ID", "設定 ID", "設定 ID"]);
+    assert.deepEqual(setup.photos, []);
     assert.equal(setup.startDisabled, false);
+    assert.equal(setup.homeId, null);
+    assert.deepEqual(setup.stored.players, ["東", "南", "西", "北"]);
+    assert.equal(setup.stored.playerIds?.[1] || null, null);
+    assert.equal(setup.stored.idLocked?.[1] || false, false);
+    assert.equal(setup.stored.avatars?.[1] || null, null);
+    assert.equal(setup.stored.payme?.[1] || null, null);
+    assert.equal(setup.profile.nickname, "阿南");
+    assert.equal(setup.profile.avatar, avatar);
+    assert.equal(setup.profile.payme, "https://payme.hsbc/homepay");
+    assert.equal(setup.profile.pinSalt, "seat");
+    assert.equal(setup.profile.pinHash, "seat");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("lobby homepage logout leaves other seated players in place", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await openSetup(page, server.url);
+    await seedHomeLogin(page, { id: "HOME1", nickname: "阿南", photo: avatar });
+    await seedGame(page, blankSetup({
+      players: ["阿明", "南", "西", "北"],
+      playerIds: ["MING", null, null, null],
+      idLocked: [true, false, false, false],
+      avatars: [avatar, null, null, null],
+    }));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[aria-label="坐底 南"]');
+    await page.click('button[aria-label="坐底 南"]');
+    await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "阿南");
+    await clickButton(page, "登出");
+    await page.waitForFunction(() => document.body.innerText.includes("未登入 ID"));
+    const setup = await page.evaluate(() => ({
+      names: [...document.querySelectorAll("label.name-field input")].map((input) => input.value),
+      idButtons: [...document.querySelectorAll("button")].map((button) => button.getAttribute("aria-label") || button.textContent.trim()),
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+    }));
+    assert.deepEqual(setup.names, ["阿明", "南", "西", "北"]);
+    assert.equal(setup.idButtons.includes("玩家 ID 阿明"), true);
+    assert.equal(setup.stored.players[0], "阿明");
+    assert.equal(setup.stored.playerIds[0], "MING");
+    assert.equal(setup.stored.idLocked[0], true);
+    assert.equal(setup.stored.avatars[0], avatar);
+    assert.equal(setup.stored.players[1], "南");
+    assert.equal(setup.stored.playerIds?.[1] || null, null);
+    assert.equal(setup.stored.avatars?.[1] || null, null);
   } finally {
     await browser.close();
     await server.close();
@@ -464,6 +529,68 @@ test("shared room seating syncs to the other phone", { timeout: 120000 }, async 
     await guest.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "客人");
     await host.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "客人", { timeout: 8000 });
     assert.equal(await host.$eval(".dock button.btn-primary", (button) => button.disabled), true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("shared room homepage logout keeps seated players", { timeout: 120000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+
+    await openSetup(host, server.url);
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room="));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    await seedHomeLogin(host, { id: "HOST1", nickname: "主持", photo: avatar });
+    await host.reload({ waitUntil: "domcontentloaded" });
+    await host.waitForSelector('button[aria-label="坐底 東"]');
+    await host.click('button[aria-label="坐底 東"]');
+    await host.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "主持");
+    await host.waitForFunction(() => window.gwmjRoom.version >= 2, { timeout: 8000 });
+
+    await guest.goto(`${server.url}/?room=${code}`, { waitUntil: "domcontentloaded" });
+    await guest.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await seedHomeLogin(guest, { id: "GUEST1", nickname: "客人" });
+    await guest.reload({ waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('button[aria-label="坐底 南"]');
+    await guest.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "主持", { timeout: 8000 });
+    await guest.click('button[aria-label="坐底 南"]');
+    await guest.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "客人");
+    await host.waitForFunction(() => document.querySelector('button[aria-label="坐底 南"] .seat-player')?.textContent === "客人", { timeout: 8000 });
+
+    await clickButton(host, "登出");
+    await host.waitForFunction(() => document.body.innerText.includes("未登入 ID"));
+    const after = await host.evaluate(() => ({
+      names: [...document.querySelectorAll("label.name-field input")].map((input) => input.value),
+      text: document.body.innerText,
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+      room: window.gwmjRoom.code,
+    }));
+    assert.equal(after.room, code);
+    assert.deepEqual(after.names, ["主持", "客人", "西", "北"]);
+    assert.equal(after.text.includes("HOST1"), true);
+    assert.equal(after.text.includes("GUEST1"), true);
+    assert.equal(after.stored.playerIds[0], "HOST1");
+    assert.equal(after.stored.playerIds[1], "GUEST1");
+    assert.equal(after.stored.players[0], "主持");
+    assert.equal(after.stored.players[1], "客人");
+    await guest.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "主持", { timeout: 8000 });
+    assert.equal(await guest.$eval('button[aria-label="坐底 南"] .seat-player', (el) => el.textContent), "客人");
   } finally {
     await browser.close();
     await server.close();
