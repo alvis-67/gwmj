@@ -730,7 +730,7 @@ function GwmjIdSheet({ name, current, locked, game, seat, onClose, onLock, onLog
               type: "button",
               className: "btn btn-secondary",
               onClick: function () { setRecords(current); },
-              children: "睇長期紀錄"
+              children: "個人紀錄"
             }),
             w.jsx("button", {
               type: "button",
@@ -1173,6 +1173,7 @@ function GwmjHomeAccount({ onChange }) {
             className: "home-account-actions",
             children: playerId ? [
               w.jsx("button", { type: "button", className: "header-btn", onClick: function () { setSheet("settings"); }, children: "設定" }),
+              w.jsx("button", { type: "button", className: "header-btn", onClick: function () { setSheet("records"); }, children: "個人紀錄" }),
               w.jsx("button", { type: "button", className: "header-btn", onClick: function () { setSheet("ranking"); }, children: "排名榜" }),
               w.jsx("button", {
                 type: "button",
@@ -1200,6 +1201,10 @@ function GwmjHomeAccount({ onChange }) {
         onSaved: function () { applyHomeId(playerId); }
       }) : null,
       sheet === "ranking" && playerId ? w.jsx(GwmjHomeRankingSheet, {
+        playerId: playerId,
+        onClose: function () { setSheet(null); }
+      }) : null,
+      sheet === "records" && playerId ? w.jsx(GwmjRecordsSheet, {
         playerId: playerId,
         onClose: function () { setSheet(null); }
       }) : null
@@ -1347,7 +1352,7 @@ function O({
                           },
                           children: [
                             w.jsx(`span`, { className: `seat-wind`, children: wind }),
-                            display ? w.jsx(GwmjAvatarFace, { src: avatar, name: display, size: `setup` }) : null,
+                            display || avatar ? w.jsx(GwmjAvatarFace, { src: avatar, name: display || wind, size: `setup` }) : null,
                             display
                               ? w.jsx(`span`, { className: `seat-player`, children: display })
                               : w.jsx(`span`, { className: `seat-empty`, children: `空位` }),

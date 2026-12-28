@@ -159,6 +159,52 @@ test("logged-in seating hides 設定 ID and default player names, then shows the
   }
 });
 
+test("logged-in seat picker still shows saved seat photos", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await openSetup(page, server.url);
+    await seedHomeLogin(page, { id: "HOME1", nickname: "阿東", photo: avatar });
+    await seedGame(page, blankSetup({
+      avatars: [avatar, avatar, null, null],
+    }));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForSelector('button[aria-label="坐底 東"]');
+    const beforeSit = await page.evaluate(() => ({
+      eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+      southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+      westPhoto: document.querySelector('button[aria-label="坐底 西"] img')?.getAttribute("src") || "",
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+      homeButtons: [...document.querySelectorAll(".home-account-actions button")].map((button) => button.textContent.trim()),
+    }));
+    assert.equal(beforeSit.eastPhoto, avatar);
+    assert.equal(beforeSit.southPhoto, avatar);
+    assert.equal(beforeSit.westPhoto, "");
+    assert.equal(beforeSit.stored.avatars[0], avatar);
+    assert.equal(beforeSit.stored.avatars[1], avatar);
+    assert.deepEqual(beforeSit.homeButtons, ["設定", "個人紀錄", "排名榜", "登出"]);
+
+    await page.click('button[aria-label="坐底 東"]');
+    await page.waitForFunction(() => document.querySelector('button[aria-label="坐底 東"] .seat-player')?.textContent === "阿東");
+    const afterSit = await page.evaluate(() => ({
+      eastPhoto: document.querySelector('button[aria-label="坐底 東"] img')?.getAttribute("src") || "",
+      southPhoto: document.querySelector('button[aria-label="坐底 南"] img')?.getAttribute("src") || "",
+      stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
+    }));
+    assert.equal(afterSit.eastPhoto, avatar);
+    assert.equal(afterSit.southPhoto, avatar);
+    assert.equal(afterSit.stored.avatars[0], avatar);
+    assert.equal(afterSit.stored.avatars[1], avatar);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("logged-in start stays disabled until 4 seats are occupied", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
