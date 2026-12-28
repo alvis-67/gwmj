@@ -122,6 +122,17 @@ async function recordMainland(page, kind, player, extra) {
   await clickButton(page, "確認入帳");
 }
 
+async function recordMainlandDiscard(page, winners, discarder) {
+  await clickButton(page, "記一筆");
+  await page.waitForSelector(".sheet");
+  await page.click('.sheet button[aria-label="出銃"]');
+  for (const winner of winners) {
+    await page.click(`.sheet button[aria-label="${winner}"]`);
+  }
+  await page.click(`.sheet button[aria-label="${discarder} 出銃"]`);
+  await clickButton(page, "確認入帳");
+}
+
 test("local mode still scores when sync is unavailable", async () => {
   const server = await startApp(null);
   const browser = await launch();
@@ -371,6 +382,140 @@ test("new mainland 20/40 包自摸 charges one player $120", { timeout: 90000 },
   } finally {
     await browser.close();
     await server.close();
+  }
+});
+
+test("mainland 雙響 and 三響 can be recorded, corrected, and deleted", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+
+    await clickButton(page, "記一筆");
+    await page.waitForSelector(".sheet");
+    await page.click('.sheet button[aria-label="出銃"]');
+    await page.click('.sheet button[aria-label="東"]');
+    await page.click('.sheet button[aria-label="西"]');
+    await page.waitForFunction(() => document.querySelector(".sheet")?.innerText.includes("雙響"));
+    await page.click('.sheet button[aria-label="南 出銃"]');
+    const preview = await page.evaluate(() => document.querySelector(".preview")?.innerText || "");
+    assert.equal(preview.includes("東、西 食糊 · 南出銃 · 雙響"), true);
+    assert.equal(preview.includes("南 畀 $40"), true);
+    assert.equal(preview.includes("北 唔使畀"), true);
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("+$20"), true);
+    assert.equal(text.includes("−$40"), true);
+    let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.deepEqual(stored.hands[0].winnerIds, [0, 2]);
+    assert.equal(stored.hands[0].discarderId, 1);
+
+    await clickButton(page, "結算");
+    await page.waitForFunction(() => document.body.innerText.includes("建議過數"));
+    const settle = await page.evaluate(() => document.body.innerText);
+    assert.equal(settle.includes("+$20"), true);
+    assert.equal(settle.includes("−$40"), true);
+    await clickButton(page, "關閉");
+
+    await page.click('button[aria-label="改正 東、西 食糊 · 南出銃 · 雙響"]');
+    await page.waitForSelector(".sheet");
+    await page.click('.sheet button[aria-label="北"]');
+    await page.waitForFunction(() => document.querySelector(".sheet")?.innerText.includes("三響"));
+    await clickButton(page, "確認入帳");
+    await page.waitForFunction(() => document.body.innerText.includes("東、西、北 食糊 · 南出銃 · 三響"));
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.deepEqual(stored.hands[0].winnerIds, [0, 2, 3]);
+    text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("−$60"), true);
+
+    await page.click('button[aria-label="刪除 東、西、北 食糊 · 南出銃 · 三響"]');
+    await clickDialogButton(page, "刪除");
+    await page.waitForFunction(() => document.body.innerText.includes("未有交易。"));
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.hands.length, 0);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("new mainland 20/40 雙響 charges the discarder $80", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "20/40");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainlandDiscard(page, ["東", "西"], "南");
+    await page.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(text.includes("+$40"), true);
+    assert.equal(text.includes("−$80"), true);
+    assert.deepEqual(stored.hands[0].winnerIds, [0, 2]);
+    assert.equal(stored.hands[0].scoreVersion, 2);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("two phones share a mainland 雙響", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const hostContext = await browser.createBrowserContext();
+    const guestContext = await browser.createBrowserContext();
+    const host = await hostContext.newPage();
+    const guest = await guestContext.newPage();
+    for (const page of [host, guest]) {
+      page.on("pageerror", (err) => {
+        throw err;
+      });
+      await page.setViewport({ width: 390, height: 844 });
+    }
+    await host.goto(server.url, { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(host, "大陸牌");
+    await clickButton(host, "開共享房");
+    await host.waitForFunction(() => location.search.includes("room="));
+    const code = await host.evaluate(() => new URLSearchParams(location.search).get("room"));
+    await guest.goto(server.url, { waitUntil: "domcontentloaded" });
+    await guest.waitForSelector('input[aria-label="房號"]');
+    await guest.click('input[aria-label="房號"]');
+    await guest.type('input[aria-label="房號"]', code);
+    await clickButton(guest, "入房");
+    await guest.waitForFunction(() => location.search.includes("room="), { timeout: 8000 });
+    await clickButton(host, "開始計分");
+    await host.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await guest.waitForFunction(() => document.body.innerText.includes("記一筆"), { timeout: 8000 });
+    await recordMainlandDiscard(host, ["東", "西"], "南");
+    await host.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"));
+    await guest.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"), { timeout: 8000 });
+    await guest.waitForFunction(() => document.body.innerText.includes("−$40"), { timeout: 8000 });
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
   }
 });
 
@@ -3287,6 +3432,43 @@ test("after 今場打完, 改正, 刪除, and 流局 stay gray until 新開一�
       return Boolean(button && !button.disabled);
     });
     assert.equal(nextSession, true);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("after 今場打完, a mainland 雙響 stays locked", { timeout: 90000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainlandDiscard(page, ["東", "西"], "南");
+    await page.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"));
+    await clickButton(page, "結算");
+    await clickButton(page, "今場打完");
+    await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
+    await clickButton(page, "關閉");
+    await page.waitForFunction(() => {
+      const edit = [...document.querySelectorAll("button")].find((el) => el.getAttribute("aria-label") === "改正 東、西 食糊 · 南出銃 · 雙響");
+      return Boolean(edit && edit.disabled);
+    });
+    assert.equal((await controlState(page, "改正")).disabled, true);
+    assert.equal((await controlState(page, "刪除")).disabled, true);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
+    assert.equal(saved.sessionSaved, true);
+    assert.deepEqual(saved.hands[0].winnerIds, [0, 2]);
   } finally {
     await browser.close();
     await server.close();

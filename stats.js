@@ -119,6 +119,7 @@
           winnerId: hand.winnerId,
           winBy: hand.winBy,
           discarderId: hand.discarderId,
+          winnerIds: hand.winnerIds,
           playerId: hand.playerId,
           kongBy: hand.kongBy,
           scoreVersion: hand.scoreVersion,
@@ -169,26 +170,29 @@
     for (var h = 0; h < hands.length; h += 1) {
       var hand = hands[h];
       if (!hand || hand.kind !== "win") continue;
-      var seat = hand.winnerId;
-      var id = playerIdAtHand(game, seat, h);
-      var nickname = nicknameAtHand(game, seat, h);
-      var cover = null;
-      for (var c = 0; c < tenures.length; c += 1) {
-        if (tenures[c].seat === seat && h >= tenures[c].from && h < tenures[c].to) cover = tenures[c];
+      var winnerSeats = mainlandWinnerSeats(game, hand);
+      for (var w = 0; w < winnerSeats.length; w += 1) {
+        var seat = winnerSeats[w];
+        var id = playerIdAtHand(game, seat, h);
+        var nickname = nicknameAtHand(game, seat, h);
+        var cover = null;
+        for (var c = 0; c < tenures.length; c += 1) {
+          if (tenures[c].seat === seat && h >= tenures[c].from && h < tenures[c].to) cover = tenures[c];
+        }
+        var winKey = rowKey(id, seat, cover ? cover.from : 0, nickname);
+        var winRow = rows[winKey] || emptyRow(id, nickname);
+        winRow.nickname = nickname || winRow.nickname;
+        winRow.wins += 1;
+        if (hand.winBy === "self-draw") winRow.selfDrawWins += 1;
+        if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") winRow.discardWins += 1;
+        if (guangdong && Number.isInteger(hand.declaredFan)) {
+          var counted = Math.min(hand.declaredFan, game && game.cap === 10 ? 10 : 8);
+          if (counted === 8) winRow.fan8 += 1;
+          if (counted === 9) winRow.fan9 += 1;
+          if (counted === 10) winRow.fan10 += 1;
+        }
+        rows[winKey] = winRow;
       }
-      var winKey = rowKey(id, seat, cover ? cover.from : 0, nickname);
-      var winRow = rows[winKey] || emptyRow(id, nickname);
-      winRow.nickname = nickname || winRow.nickname;
-      winRow.wins += 1;
-      if (hand.winBy === "self-draw") winRow.selfDrawWins += 1;
-      if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") winRow.discardWins += 1;
-      if (guangdong && Number.isInteger(hand.declaredFan)) {
-        var counted = Math.min(hand.declaredFan, game && game.cap === 10 ? 10 : 8);
-        if (counted === 8) winRow.fan8 += 1;
-        if (counted === 9) winRow.fan9 += 1;
-        if (counted === 10) winRow.fan10 += 1;
-      }
-      rows[winKey] = winRow;
     }
     var list = Object.keys(rows).map(function (key) { return rows[key]; });
     list.sort(function (a, b) {
@@ -239,6 +243,13 @@
           if (hand.discarderId != null) {
             record.discarder = nicknameAtHand(game, hand.discarderId, index);
             record.discarderPlayerId = playerIdAtHand(game, hand.discarderId, index);
+          }
+          var winnerSeats = mainlandWinnerSeats(game, hand);
+          if (winnerSeats.length > 1) {
+            record.winnerIds = winnerSeats.slice();
+            record.winners = winnerSeats.map(function (seat) { return nicknameAtHand(game, seat, index); });
+            record.winnerPlayerIds = winnerSeats.map(function (seat) { return playerIdAtHand(game, seat, index); });
+            record.winner = record.winners.join("、");
           }
           if (Number.isInteger(hand.declaredFan)) {
             record.declaredFan = hand.declaredFan;
@@ -376,10 +387,33 @@
       return false;
     }
     var named = [hand && hand.winnerPlayerId, hand && hand.discarderPlayerId, hand && hand.playerPlayerId];
+    if (hand && Array.isArray(hand.winnerPlayerIds)) {
+      for (var extra = 0; extra < hand.winnerPlayerIds.length; extra += 1) named.push(hand.winnerPlayerIds[extra]);
+    }
     for (var n = 0; n < named.length; n += 1) {
       if (canonicalPlayerId(named[n]) === id) return true;
     }
     return summaryHasPlayer(summary, id);
+  }
+
+  function winnerPlayerIdsOf(hand) {
+    var ids = [];
+    if (hand && Array.isArray(hand.winnerPlayerIds) && hand.winnerPlayerIds.length) {
+      for (var i = 0; i < hand.winnerPlayerIds.length; i += 1) {
+        var extraId = canonicalPlayerId(hand.winnerPlayerIds[i]);
+        if (extraId) ids.push(extraId);
+      }
+      return ids;
+    }
+    var winnerId = canonicalPlayerId(hand && hand.winnerPlayerId);
+    return winnerId ? [winnerId] : [];
+  }
+
+  function mainlandWinnerSeats(game, hand) {
+    if (game && game.ruleId === "mainland" && hand && hand.winBy === "discard" && Array.isArray(hand.winnerIds) && hand.winnerIds.length > 1) {
+      return hand.winnerIds.slice();
+    }
+    return hand && (hand.winnerId === 0 || hand.winnerId === 1 || hand.winnerId === 2 || hand.winnerId === 3) ? [hand.winnerId] : [];
   }
 
   function handCountedFan(hand, summary) {
@@ -427,14 +461,16 @@
       if (hand.kongBy === "added") return player + " 補槓";
       return player + " 暗槓";
     }
-    var winner = hand.winner || "";
+    var winners = hand.winners && hand.winners.length > 1 ? hand.winners : null;
+    var winner = winners ? winners.join("、") : (hand.winner || "");
     var fan = Number.isInteger(hand.declaredFan) ? " " + hand.declaredFan + "番" : "";
     if (hand.winBy === "self-draw") return winner + " 自摸" + fan;
     var discarder = hand.discarder || "";
     if (hand.winBy === "bao-self-draw") {
       return discarder ? winner + " 食糊" + fan + " · " + discarder + "包自摸" : winner + " 食糊" + fan;
     }
-    return discarder ? winner + " 食糊" + fan + " · " + discarder + "出銃" : winner + " 食糊" + fan;
+    var multi = winners && winners.length === 2 ? " · 雙響" : winners && winners.length === 3 ? " · 三響" : "";
+    return discarder ? winner + " 食糊" + fan + " · " + discarder + "出銃" + multi : winner + " 食糊" + fan + multi;
   }
 
   function recordsByRule(summaries, playerId) {
@@ -512,8 +548,7 @@
         }
         if (!hand || hand.kind !== "win") continue;
         if (!playerOnHand(summary, hand, id)) continue;
-        var winnerId = canonicalPlayerId(hand.winnerPlayerId);
-        if (winnerId === id) {
+        if (winnerPlayerIdsOf(hand).indexOf(id) !== -1) {
           result.wins += 1;
           if (!mainland) {
             var fan = handCountedFan(hand, summary);
@@ -801,6 +836,9 @@
         }
       }
       var named = [hand.winnerPlayerId, hand.discarderPlayerId, hand.playerPlayerId];
+      if (Array.isArray(hand.winnerPlayerIds)) {
+        for (var extra = 0; extra < hand.winnerPlayerIds.length; extra += 1) named.push(hand.winnerPlayerIds[extra]);
+      }
       for (var n = 0; n < named.length; n += 1) {
         var namedId = canonicalPlayerId(named[n]);
         if (namedId) ids[namedId] = true;
