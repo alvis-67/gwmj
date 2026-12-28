@@ -2827,7 +2827,9 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     assert.equal(playButtons.includes("長期紀錄"), false);
 
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
-    await clickButton(page, "睇長期紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("個人紀錄"));
+    assert.equal(await page.evaluate(() => document.body.innerText.includes("睇長期紀錄")), false);
+    await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
     const text = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
@@ -3275,7 +3277,7 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     await clickButton(page, "關閉");
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
-    await clickButton(page, "睇長期紀錄");
+    await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
     const guangdongText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
@@ -3330,7 +3332,7 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
     await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
     await lockPlayerId(page, "東", "ALVISY");
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
-    await clickButton(page, "睇長期紀錄");
+    await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVISY"));
     const sheet = await page.evaluate(() => document.body.innerText);
     const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVISY"));
@@ -3370,6 +3372,14 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
     await page.waitForFunction(() => document.body.innerText.includes("ID 係 HOME1，之後唔可以改，確定？"));
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.body.innerText.includes("已登入 HOME1"));
+    const homeButtons = await page.evaluate(() => [...document.querySelectorAll(".home-account-actions button")].map((button) => button.textContent.trim()));
+    assert.deepEqual(homeButtons, ["設定", "個人紀錄", "排名榜", "登出"]);
+    await clickButton(page, "個人紀錄");
+    await page.waitForFunction(() => document.body.innerText.includes("累積 · HOME1"));
+    const homeRecords = await page.evaluate(() => document.body.innerText);
+    assert.equal(homeRecords.includes("廣東牌"), true);
+    assert.equal(homeRecords.includes("大陸牌"), true);
+    await clickButton(page, "關閉");
     await clickButton(page, "排名榜");
     await page.waitForFunction(() => document.body.innerText.includes("未有同你打過牌嘅完場紀錄。"));
     await clickButton(page, "關閉");
