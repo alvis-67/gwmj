@@ -2836,13 +2836,19 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     const sheetText = await page.evaluate(() => document.body.innerText);
     assert.equal(text.includes("食糊鋪數 2"), true);
     assert.equal(text.includes("每鋪食糊嘅番數 5番、8番"), true);
-    assert.equal(text.includes("輸咗 3 鋪"), true);
-    assert.equal(text.includes("其中出銃 1 鋪"), true);
-    assert.equal(text.includes("包自摸 1 鋪"), true);
+    const guangdongLines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+    const guangdongLossAt = guangdongLines.indexOf("輸咗 3 鋪，「其中出銃 1 鋪」，「輸自摸 1 鋪」。");
+    assert.equal(guangdongLossAt >= 0, true);
+    assert.equal(guangdongLines[guangdongLossAt + 1], "包自摸 1 鋪");
+    assert.equal(guangdongLines.includes("輸咗 3 鋪"), false);
+    assert.equal(guangdongLines.includes("其中出銃 1 鋪"), false);
+    assert.equal(guangdongLines.includes("輸自摸 1 鋪"), false);
     assert.equal(text.includes("出銃包括包自摸。"), false);
-    assert.equal(text.includes("輸自摸 1 鋪"), true);
     assert.equal(mainlandText.includes("食糊鋪數 0"), true);
-    assert.equal(mainlandText.includes("包自摸 0 鋪"), true);
+    const mainlandLines = mainlandText.split("\n").map((line) => line.trim()).filter(Boolean);
+    const mainlandLossAt = mainlandLines.indexOf("輸咗 0 鋪，「其中出銃 0 鋪」，「輸自摸 0 鋪」。");
+    assert.equal(mainlandLossAt >= 0, true);
+    assert.equal(mainlandLines[mainlandLossAt + 1], "包自摸 0 鋪");
     assert.equal(mainlandText.includes("出銃包括包自摸。"), false);
     assert.equal(mainlandText.includes("每鋪食糊嘅番數"), false);
     assert.equal(sheetText.includes("廣東牌"), true);
@@ -3282,6 +3288,10 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
     const guangdongText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
     assert.equal(mainlandText.includes("明槓 1 · 暗槓 1 · 補槓 1"), true);
+    const mainlandKongLines = mainlandText.split("\n").map((line) => line.trim()).filter(Boolean);
+    const mainlandKongLossAt = mainlandKongLines.findIndex((line) => line.startsWith("輸咗 ") && line.includes("「其中出銃 ") && line.includes("「輸自摸 "));
+    assert.equal(mainlandKongLossAt >= 0, true);
+    assert.equal(mainlandKongLines[mainlandKongLossAt + 1], "包自摸 0 鋪");
     assert.equal(mainlandText.includes("包自摸 0 鋪"), true);
     assert.equal(mainlandText.includes("出銃包括包自摸。"), false);
     assert.equal(guangdongText.includes("明槓"), false);
@@ -3344,6 +3354,11 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
     assert.equal((sheet.match(/房 8469/g) || []).length, 1);
     assert.equal(sheet.includes("食糊鋪數 27"), true);
     assert.equal(sheet.includes("食糊鋪數 54"), false);
+    const alvisyMainland = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVISY 大陸牌"]')?.innerText || "");
+    const alvisyLines = alvisyMainland.split("\n").map((line) => line.trim()).filter(Boolean);
+    const alvisyLossAt = alvisyLines.indexOf("輸咗 37 鋪，「其中出銃 24 鋪」，「輸自摸 13 鋪」。");
+    assert.equal(alvisyLossAt >= 0, true);
+    assert.equal(alvisyLines[alvisyLossAt + 1], "包自摸 0 鋪");
     assert.deepEqual(stored.map((row) => row.id), [remote.id]);
   } finally {
     await browser.close();

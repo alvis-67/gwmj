@@ -511,10 +511,8 @@ function GwmjRecordsSheet({ onClose, playerId }) {
         w.jsxs("h3", { children: ["累積 · ", playerId] }),
         w.jsxs("p", { children: ["食糊鋪數 ", lifetime.wins] }),
         fanLine ? w.jsxs("p", { children: ["每鋪食糊嘅番數 ", fanLine] }) : null,
-        w.jsxs("p", { children: ["輸咗 ", lifetime.losses, " 鋪"] }),
-        w.jsxs("p", { children: ["其中出銃 ", lifetime.discardLosses, " 鋪"] }),
+        w.jsxs("p", { children: ["輸咗 ", lifetime.losses, " 鋪，「其中出銃 ", lifetime.discardLosses, " 鋪」，「輸自摸 ", lifetime.selfDrawLosses, " 鋪」。"] }),
         w.jsxs("p", { children: ["包自摸 ", Number(lifetime.baoSelfDrawLosses) || 0, " 鋪"] }),
-        w.jsxs("p", { children: ["輸自摸 ", lifetime.selfDrawLosses, " 鋪"] }),
         ruleKey === "mainland" ? w.jsxs("p", { children: ["明槓 ", Number(lifetime.exposedKongs) || 0, " · 暗槓 ", Number(lifetime.concealedKongs) || 0, " · 補槓 ", Number(lifetime.addedKongs) || 0] }) : null,
         w.jsxs("p", {
           className: "lifetime-money" + (money > 0 ? " is-positive" : money < 0 ? " is-negative" : ""),
