@@ -126,7 +126,7 @@
   <script src="avatars.js?v=1"></script>
   <script src="payme.js?v=4"></script>
   <script src="room.js?v=5"></script>
-  <script src="players.js?v=7"></script>
+  <script src="players.js?v=8"></script>
   <script src="stats.js?v=15"></script>
   <script src="jackpot.js?v=3"></script>
   <script>
@@ -924,10 +924,15 @@ function GwmjHomeLoginSheet({ onClose, onLoggedIn }) {
       return;
     }
     setErr("");
+    setLoading(true);
     window.gwmjPlayerIds.lookupId(id).then(function (info) {
       if (info && info.exists) finishLogin(id, false);
-      else setPending(id);
+      else {
+        setLoading(false);
+        setPending(id);
+      }
     }).catch(function () {
+      setLoading(false);
       setErr("而家登入唔到，請再試。");
     });
   }

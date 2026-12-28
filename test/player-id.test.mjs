@@ -8,7 +8,7 @@ import {
   playerIdAtHand,
   suggestFreeId,
 } from "../lib/player-id.mjs";
-import { claimPlayerId, deletePlayerId, listPlayerIds, lookupPlayerId, recordsView, saveGameSummary, updatePlayerProfile } from "../lib/records.mjs";
+import { claimPlayerId, deletePlayerId, ensureRecordsSchema, listPlayerIds, lookupPlayerId, recordsView, saveGameSummary, updatePlayerProfile } from "../lib/records.mjs";
 import { createApi } from "../lib/http.mjs";
 import { mockResponse } from "./support.mjs";
 import { aggregateRecords, currentGameStats, finishedGameSummary } from "../lib/stats.mjs";
@@ -355,3 +355,25 @@ test("deleting a player ID needs the PIN and leaves past hand records", async ()
   assert.deepEqual(await listPlayerIds(pool), []);
   await pool.end();
 });
+
+test("later ID lookups skip repeated schema checks on the same database", async () => {
+  const pool = openDatabase();
+  let queries = 0;
+  const counted = {
+    query(...args) {
+      queries += 1;
+      return pool.query(...args);
+    },
+  };
+  await ensureRecordsSchema(counted);
+  const first = queries;
+  assert.equal(first > 1, true);
+  queries = 0;
+  await lookupPlayerId(counted, "ALVIS");
+  assert.equal(queries, 1);
+  queries = 0;
+  await lookupPlayerId(counted, "ALVIS");
+  assert.equal(queries, 1);
+  await pool.end();
+});
+
