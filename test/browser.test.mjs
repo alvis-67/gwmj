@@ -2636,10 +2636,13 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     assert.equal(text.includes("食糊鋪數 2"), true);
     assert.equal(text.includes("每鋪食糊嘅番數 5番、8番"), true);
     assert.equal(text.includes("輸咗 3 鋪"), true);
-    assert.equal(text.includes("其中出銃 2 鋪"), true);
-    assert.equal(text.includes("出銃包括包自摸。"), true);
+    assert.equal(text.includes("其中出銃 1 鋪"), true);
+    assert.equal(text.includes("包自摸 1 鋪"), true);
+    assert.equal(text.includes("出銃包括包自摸。"), false);
     assert.equal(text.includes("輸自摸 1 鋪"), true);
     assert.equal(mainlandText.includes("食糊鋪數 0"), true);
+    assert.equal(mainlandText.includes("包自摸 0 鋪"), true);
+    assert.equal(mainlandText.includes("出銃包括包自摸。"), false);
     assert.equal(mainlandText.includes("每鋪食糊嘅番數"), false);
     assert.equal(sheetText.includes("廣東牌"), true);
     assert.equal(sheetText.includes("大陸牌"), true);
@@ -2653,7 +2656,8 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     assert.equal(records.byRule.guangdong.lifetime.wins, 2);
     assert.deepEqual(records.byRule.guangdong.lifetime.winFans, [5, 8]);
     assert.equal(records.byRule.guangdong.lifetime.losses, 3);
-    assert.equal(records.byRule.guangdong.lifetime.discardLosses, 2);
+    assert.equal(records.byRule.guangdong.lifetime.discardLosses, 1);
+    assert.equal(records.byRule.guangdong.lifetime.baoSelfDrawLosses, 1);
     assert.equal(records.byRule.guangdong.lifetime.selfDrawLosses, 1);
     assert.equal(records.byRule.mainland.lifetime.wins, 0);
     assert.equal(records.byRule.mainland.lifetime.money, 0);
@@ -3077,7 +3081,10 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
     const guangdongText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
     assert.equal(mainlandText.includes("明槓 1 · 暗槓 1 · 補槓 1"), true);
+    assert.equal(mainlandText.includes("包自摸 0 鋪"), true);
+    assert.equal(mainlandText.includes("出銃包括包自摸。"), false);
     assert.equal(guangdongText.includes("明槓"), false);
+    assert.equal(guangdongText.includes("出銃包括包自摸。"), false);
     const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVIS"));
     assert.equal(records.byRule.mainland.lifetime.exposedKongs, 1);
     assert.equal(records.byRule.mainland.lifetime.concealedKongs, 1);
