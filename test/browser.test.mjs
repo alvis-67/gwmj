@@ -51,6 +51,31 @@ async function clickButton(page, label) {
   assert.equal(clicked, true, label);
 }
 
+async function confirmFinishSession(page) {
+  await clickButton(page, "今場打完");
+  await clickDialogButton(page, "確認");
+}
+
+async function enterSharedRoom(page) {
+  const already = await page.evaluate(() => window.gwmjRoom && window.gwmjRoom.code);
+  if (already) return already;
+  const inGame = await page.evaluate(() => {
+    const labels = [...document.querySelectorAll("button")].map((button) => button.textContent.trim());
+    return labels.includes("記一手") || labels.includes("記一筆");
+  });
+  if (inGame) {
+    await clickButton(page, "開房");
+    await page.waitForSelector(".sheet");
+    await clickButton(page, "開共享房");
+  } else {
+    await clickButton(page, "開共享房");
+  }
+  await page.waitForFunction(() => Boolean(window.gwmjRoom && window.gwmjRoom.code) && location.search.includes("room="));
+  const sheetOpen = await page.$(".sheet");
+  if (sheetOpen) await clickButton(page, "關閉");
+  return page.evaluate(() => window.gwmjRoom.code);
+}
+
 async function confirmSeatReplace(page) {
   await page.waitForFunction(() => document.body.innerText.includes("係咪要取代？"));
   const clicked = await page.evaluate(() => {
@@ -116,7 +141,7 @@ async function recordMainland(page, kind, player, extra) {
   await page.click(`.sheet button[aria-label="${kind}"]`);
   await page.click(`.sheet button[aria-label="${player}"]`);
   if (extra) {
-    const discardLabel = kind === "明槓" ? `${extra} 打出` : kind === "包自摸" ? `${extra} 包自摸` : `${extra} 出銃`;
+    const discardLabel = kind === "包槓" ? `${extra} 打出` : kind === "包自摸" ? `${extra} 包自摸` : `${extra} 出銃`;
     await page.click(`.sheet button[aria-label="${discardLabel}"]`);
   }
   await clickButton(page, "確認入帳");
@@ -953,7 +978,7 @@ test("setup screens omit the old helper sentences and keep the controls", async 
     await clickButton(page, "20/40");
     setupText = await page.evaluate(() => document.body.innerText);
     assert.equal(setupText.includes("自摸每位"), false);
-    assert.equal(setupText.includes("明槓"), false);
+    assert.equal(setupText.includes("包槓"), false);
 
     await page.click('input[aria-label="房號"]');
     await page.type('input[aria-label="房號"]', "12");
@@ -1005,9 +1030,9 @@ test("two phones share a mainland kong", { timeout: 90000 }, async () => {
     await clickButton(host, "開始計分");
     await host.waitForFunction(() => document.body.innerText.includes("記一筆"));
     await guest.waitForFunction(() => document.body.innerText.includes("記一筆"), { timeout: 8000 });
-    await recordMainland(host, "明槓", "東", "南");
-    await host.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"));
-    await guest.waitForFunction(() => document.body.innerText.includes("東 明槓 · 南打出"), { timeout: 8000 });
+    await recordMainland(host, "包槓", "東", "南");
+    await host.waitForFunction(() => document.body.innerText.includes("東 包槓 · 南打出"));
+    await guest.waitForFunction(() => document.body.innerText.includes("東 包槓 · 南打出"), { timeout: 8000 });
     await guest.waitForFunction(() => document.body.innerText.includes("+$30"), { timeout: 8000 });
   } finally {
     await browser.close();
@@ -1063,6 +1088,7 @@ test("two phones share a mainland 包自摸", { timeout: 90000 }, async () => {
 });
 
 async function savePayLink(page, name, link) {
+  await enterSharedRoom(page);
   await page.click(`button[aria-label="PayMe ${name}"]`);
   await page.waitForSelector(`input[aria-label="PayMe PayLink ${name}"]`);
   await page.$eval(`input[aria-label="PayMe PayLink ${name}"]`, (input) => {
@@ -1079,7 +1105,8 @@ async function savePayLink(page, name, link) {
 }
 
 test("settlement shows PayMe help, copyable amounts, and missing links", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1117,6 +1144,7 @@ test("settlement shows PayMe help, copyable amounts, and missing links", async (
     assert.equal(settle.note, true);
 
     await clickButton(page, "關閉");
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 東"]');
     await clickButton(page, "清除 PayLink");
     await confirmSeatReplace(page);
@@ -1134,11 +1162,13 @@ test("settlement shows PayMe help, copyable amounts, and missing links", async (
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("rename keeps a PayLink and 換人 does not give it to the new player", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1182,11 +1212,13 @@ test("rename keeps a PayLink and 換人 does not give it to the new player", asy
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("a new game does not auto-fill seat PayLinks from previous seats", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1212,6 +1244,7 @@ test("a new game does not auto-fill seat PayLinks from previous seats", async ()
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await enterSharedRoom(page);
     const after = await page.evaluate(() => ({
       east: document.querySelector('button[aria-label="PayMe 東"]')?.textContent.trim(),
       stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
@@ -1223,11 +1256,13 @@ test("a new game does not auto-fill seat PayLinks from previous seats", async ()
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("a saved PayLink can be picked onto the seat being edited", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1245,6 +1280,7 @@ test("a saved PayLink can be picked onto the seat being edited", async () => {
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
     await page.click('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
@@ -1264,11 +1300,13 @@ test("a saved PayLink can be picked onto the seat being edited", async () => {
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("rename does not reassign PayLinks by name", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1302,11 +1340,13 @@ test("rename does not reassign PayLinks by name", async () => {
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("suffix input and a pasted full PayLink both save the https link", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1319,6 +1359,7 @@ test("suffix input and a pasted full PayLink both save the https link", async ()
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 東"]');
     await page.waitForSelector(".payme-prefix");
     const prefix = await page.evaluate(() => document.querySelector(".payme-prefix")?.textContent);
@@ -1332,6 +1373,7 @@ test("suffix input and a pasted full PayLink both save the https link", async ()
     let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.payme[0], "https://payme.hsbc/eastplayer");
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('input[aria-label="PayMe PayLink 南"]');
     await page.focus('input[aria-label="PayMe PayLink 南"]');
@@ -1354,11 +1396,13 @@ test("suffix input and a pasted full PayLink both save the https link", async ()
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("tapping 用 PayMe 畀 copies the amount and still opens the receiver PayLink", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const context = browser.defaultBrowserContext();
@@ -1406,11 +1450,13 @@ test("tapping 用 PayMe 畀 copies the amount and still opens the receiver PayLi
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("an old saved game without PayMe still opens", async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1441,6 +1487,7 @@ test("an old saved game without PayMe still opens", async () => {
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -1515,7 +1562,8 @@ async function renameSeat(page, currentName, nextName) {
 }
 
 test("the same PayMe cannot be saved on a second seat, including from the saved list", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1530,6 +1578,7 @@ test("the same PayMe cannot be saved on a second seat, including from the saved 
     assert.equal(askedOnEmptyRename, false);
     await savePayLink(page, "Alvis", "eastplayer");
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('input[aria-label="PayMe PayLink 南"]');
     await page.focus('input[aria-label="PayMe PayLink 南"]');
@@ -1547,6 +1596,7 @@ test("the same PayMe cannot be saved on a second seat, including from the saved 
     assert.equal(stored.payme[1], null);
     await clickButton(page, "關閉");
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
     await page.click('button[aria-label="揀 PayLink https://payme.hsbc/eastplayer"]');
@@ -1564,11 +1614,13 @@ test("the same PayMe cannot be saved on a second seat, including from the saved 
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("a departed player's PayMe stays unique for settlement", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1583,6 +1635,7 @@ test("a departed player's PayMe stays unique for settlement", { timeout: 90000 }
     await page.type('input[aria-label="新玩家名"]', "阿明");
     await clickButton(page, "換人");
     await page.waitForFunction(() => document.body.innerText.includes("阿明"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('input[aria-label="PayMe PayLink 南"]');
     await page.type('input[aria-label="PayMe PayLink 南"]', "eastplayer");
@@ -1594,11 +1647,13 @@ test("a departed player's PayMe stays unique for settlement", { timeout: 90000 }
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("editing an occupied seat asks first, cancel keeps the old data, confirm applies", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1635,6 +1690,7 @@ test("editing an occupied seat asks first, cancel keeps the old data, confirm ap
     state = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(state.players[0], "阿東");
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('input[aria-label="PayMe PayLink 南"]');
     await page.$eval('input[aria-label="PayMe PayLink 南"]', (input) => {
@@ -1648,6 +1704,7 @@ test("editing an occupied seat asks first, cancel keeps the old data, confirm ap
     state = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(state.payme[1], "https://payme.hsbc/southplayer");
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('input[aria-label="PayMe PayLink 南"]');
     await page.$eval('input[aria-label="PayMe PayLink 南"]', (input) => {
@@ -1706,6 +1763,7 @@ test("editing an occupied seat asks first, cancel keeps the old data, confirm ap
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -1722,6 +1780,7 @@ async function fillField(page, selector, value) {
 }
 
 async function openIdSheet(page, name) {
+  await enterSharedRoom(page);
   const alreadyOpen = await page.$(`input[aria-label="玩家 ID ${name}"]`);
   if (!alreadyOpen) {
     await page.$eval(`button[aria-label="玩家 ID ${name}"]`, (button) => button.click());
@@ -1731,12 +1790,8 @@ async function openIdSheet(page, name) {
 
 async function lockPlayerId(page, name, id) {
   await openIdSheet(page, name);
-  await page.$eval(`input[aria-label="玩家 ID ${name}"]`, (input) => {
-    input.value = "";
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-  await page.type(`input[aria-label="玩家 ID ${name}"]`, id);
-  await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+  await fillField(page, `input[aria-label="玩家 ID ${name}"]`, id);
+  await fillField(page, `input[aria-label="PIN ${name}"]`, "1234");
   await clickButton(page, "鎖定 ID");
   await page.waitForFunction((text) => document.body.innerText.includes(text), {}, `ID 係 ${id.toUpperCase()}，之後唔可以改，確定？`);
   await clickButton(page, "確定");
@@ -1747,7 +1802,8 @@ async function lockPlayerId(page, name, id) {
 }
 
 test("logged-in ID PayMe sheet hides other people's saved links", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1764,6 +1820,7 @@ test("logged-in ID PayMe sheet hides other people's saved links", { timeout: 900
     });
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label^="玩家 ID "]');
     await page.waitForSelector('input[aria-label^="ID PayMe "]');
     let sheet = await page.evaluate(() => document.body.innerText);
@@ -1772,17 +1829,20 @@ test("logged-in ID PayMe sheet hides other people's saved links", { timeout: 900
     await page.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "關閉")?.click());
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 南"]');
     await page.waitForSelector('button[aria-label="揀 PayLink https://payme.hsbc/Rexho1985"]');
     await page.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "關閉")?.click());
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await page.waitForSelector('input[aria-label="玩家 ID 東"]');
-    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
-    await page.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(page, 'input[aria-label="PIN 東"]', "1234");
     await page.type('input[aria-label="ID PayMe 東"]', "alvisyau");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("睇 ID"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="PayMe 東"]');
     await page.waitForSelector(".payme-form");
     sheet = await page.evaluate(() => document.body.innerText);
@@ -1792,11 +1852,13 @@ test("logged-in ID PayMe sheet hides other people's saved links", { timeout: 900
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("PayMe belongs to the player ID across logout and login", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1806,11 +1868,13 @@ test("PayMe belongs to the player ID across logout and login", { timeout: 90000 
     await page.setViewport({ width: 390, height: 844 });
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     const name = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${name}"]`);
     await page.waitForSelector(`input[aria-label="ID PayMe ${name}"]`);
-    await page.type(`input[aria-label="玩家 ID ${name}"]`, "PAYID");
-    await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+    await fillField(page, `input[aria-label="玩家 ID ${name}"]`, "PAYID");
+    await fillField(page, `input[aria-label="PIN ${name}"]`, "1234");
     await page.type(`input[aria-label="ID PayMe ${name}"]`, "payidlink");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
@@ -1819,6 +1883,7 @@ test("PayMe belongs to the player ID across logout and login", { timeout: 90000 
     await page.waitForFunction(() => document.body.innerText.includes("已加 PayMe"));
     let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.payme[0], "https://payme.hsbc/payidlink");
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await clickButton(page, "登出 ID");
     await clickDialogButton(page, "登出 ID");
@@ -1830,6 +1895,7 @@ test("PayMe belongs to the player ID across logout and login", { timeout: 90000 
     await lockPlayerId(page, "東", "PAYID");
     stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.payme[0], "https://payme.hsbc/payidlink");
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await clickButton(page, "登出 ID");
     await clickDialogButton(page, "登出 ID");
@@ -1841,11 +1907,13 @@ test("PayMe belongs to the player ID across logout and login", { timeout: 90000 
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("closing nested ID dialogs restores page scrolling", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1855,11 +1923,13 @@ test("closing nested ID dialogs restores page scrolling", { timeout: 90000 }, as
     await page.setViewport({ width: 390, height: 640 });
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     const name = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${name}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${name}"]`);
-    await page.type(`input[aria-label="玩家 ID ${name}"]`, "SCROLL1");
-    await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+    await fillField(page, `input[aria-label="玩家 ID ${name}"]`, "SCROLL1");
+    await fillField(page, `input[aria-label="PIN ${name}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction((player) => document.querySelector(`button[aria-label="玩家 ID ${player}"]`)?.textContent.trim() === "SCROLL1", {}, name);
@@ -1875,6 +1945,7 @@ test("closing nested ID dialogs restores page scrolling", { timeout: 90000 }, as
 
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await clickButton(page, "登出 ID");
     await clickDialogButton(page, "取消");
@@ -1884,11 +1955,13 @@ test("closing nested ID dialogs restores page scrolling", { timeout: 90000 }, as
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1898,11 +1971,13 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
     await page.setViewport({ width: 390, height: 844 });
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     const name = await page.$eval('button[aria-label^="玩家 ID "]', (button) => button.getAttribute("aria-label").replace("玩家 ID ", ""));
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${name}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${name}"]`);
-    await page.type(`input[aria-label="玩家 ID ${name}"]`, "SETUP1");
-    await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+    await fillField(page, `input[aria-label="玩家 ID ${name}"]`, "SETUP1");
+    await fillField(page, `input[aria-label="PIN ${name}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await page.waitForFunction(() => document.body.innerText.includes("ID 係 SETUP1，之後唔可以改，確定？"));
     await clickButton(page, "確定");
@@ -1916,10 +1991,11 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
     await page.waitForFunction(() => document.body.innerText.includes("設定 ID"));
     stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.playerIds, undefined);
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${name}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${name}"]`);
-    await page.type(`input[aria-label="玩家 ID ${name}"]`, "SETUP1");
-    await page.type(`input[aria-label="PIN ${name}"]`, "0000");
+    await fillField(page, `input[aria-label="玩家 ID ${name}"]`, "SETUP1");
+    await fillField(page, `input[aria-label="PIN ${name}"]`, "0000");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.body.innerText.includes("PIN 唔啱"));
@@ -1929,7 +2005,7 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await page.type(`input[aria-label="PIN ${name}"]`, "1234");
+    await fillField(page, `input[aria-label="PIN ${name}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction((player) => document.querySelector(`button[aria-label="玩家 ID ${player}"]`)?.textContent.trim() === "SETUP1", {}, name);
@@ -1938,11 +2014,13 @@ test("setup screen can lock an ID with a PIN and log that ID out", { timeout: 90
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("player can choose an ID, confirmation is required, and a confirmed ID cannot be changed", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -1955,8 +2033,8 @@ test("player can choose an ID, confirmation is required, and a confirmed ID cann
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
     await openIdSheet(page, "東");
-    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
-    await page.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(page, 'input[aria-label="PIN 東"]', "1234");
     await clickButton(page, "鎖定 ID");
     await page.waitForFunction(() => document.body.innerText.includes("ID 係 ALVIS，之後唔可以改，確定？"));
     await clickButton(page, "取消");
@@ -1966,6 +2044,7 @@ test("player can choose an ID, confirmation is required, and a confirmed ID cann
     stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.playerIds[0], "ALVIS");
     assert.equal(stored.idLocked[0], true);
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await page.waitForFunction(() => document.body.innerText.includes("呢個 ID 已經鎖定，唔可以改。"));
     await page.waitForFunction(() => document.body.innerText.includes("登出 ID"));
@@ -2000,11 +2079,13 @@ test("player can choose an ID, confirmation is required, and a confirmed ID cann
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("duplicate ID is rejected and 換人 does not give the old ID history to the new player", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2018,8 +2099,8 @@ test("duplicate ID is rejected and 換人 does not give the old ID history to th
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
     await lockPlayerId(page, "東", "ALVIS");
     await openIdSheet(page, "南");
-    await page.type('input[aria-label="玩家 ID 南"]', "ALVIS");
-    await page.type('input[aria-label="PIN 南"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 南"]', "ALVIS");
+    await fillField(page, 'input[aria-label="PIN 南"]', "1234");
     await clickButton(page, "鎖定 ID");
     await page.waitForFunction(() => document.body.innerText.includes("呢個 ID 已經係東位"));
     await clickButton(page, "關閉");
@@ -2065,11 +2146,13 @@ test("duplicate ID is rejected and 換人 does not give the old ID history to th
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("current-game stats count declared 10番 even when the table is capped at 8", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2104,11 +2187,13 @@ test("current-game stats count declared 10番 even when the table is capped at 8
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own 出銃 wins", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2199,6 +2284,7 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -2234,7 +2320,7 @@ test("今場打完 saves the session without clearing hands, and 新開一場 do
     const settleButtons = await page.evaluate(() => [...document.querySelectorAll(".sheet button")].map((button) => button.textContent.trim()));
     assert.equal(settleButtons.includes("今場打完"), true);
     assert.equal(settleButtons.at(-1), "今場打完");
-    await clickButton(page, "今場打完");
+    await confirmFinishSession(page);
     await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     const afterSave = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(afterSave.hands.length, 1);
@@ -2288,7 +2374,7 @@ test("今場打完 reports failure and keeps the session when upload fails", { t
       request.continue();
     });
     await clickButton(page, "結算");
-    await clickButton(page, "今場打完");
+    await confirmFinishSession(page);
     await page.waitForFunction(() => document.body.innerText.includes("儲存失敗，今場未有清走"));
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"));
     assert.equal(stored.hands.length, 1);
@@ -2360,6 +2446,7 @@ test("correct PIN restores PayMe and wrong PIN does not", { timeout: 90000 }, as
     await clickButton(first, "開始計分");
     await first.waitForFunction(() => document.body.innerText.includes("記一手"));
     await lockPlayerId(first, "東", "ALVIS");
+    await enterSharedRoom(first);
     await first.click('button[aria-label="PayMe 東"]');
     await first.waitForSelector('input[aria-label="PayMe PayLink 東"]');
     await first.type('input[aria-label="PayMe PayLink 東"]', "alvispay");
@@ -2387,8 +2474,8 @@ test("correct PIN restores PayMe and wrong PIN does not", { timeout: 90000 }, as
     await clickButton(second, "開始計分");
     await second.waitForFunction(() => document.body.innerText.includes("記一手"));
     await openIdSheet(second, "東");
-    await second.type('input[aria-label="玩家 ID 東"]', "ALVIS");
-    await second.type('input[aria-label="PIN 東"]', "0000");
+    await fillField(second, 'input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(second, 'input[aria-label="PIN 東"]', "0000");
     await clickButton(second, "鎖定 ID");
     await clickButton(second, "確定");
     await second.waitForFunction(() => document.body.innerText.includes("PIN 唔啱"));
@@ -2398,7 +2485,7 @@ test("correct PIN restores PayMe and wrong PIN does not", { timeout: 90000 }, as
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await second.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(second, 'input[aria-label="PIN 東"]', "1234");
     await clickButton(second, "鎖定 ID");
     await clickButton(second, "確定");
     await second.waitForFunction(() => document.body.innerText.includes("東仔"));
@@ -2413,7 +2500,8 @@ test("correct PIN restores PayMe and wrong PIN does not", { timeout: 90000 }, as
 });
 
 test("old games without IDs still load and can set an ID later", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2445,6 +2533,7 @@ test("old games without IDs still load and can set an ID later", { timeout: 9000
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -2460,24 +2549,28 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
     await page.setViewport({ width: 390, height: 844 });
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     const names = await page.$$eval('button[aria-label^="玩家 ID "]', (buttons) => buttons.map((button) => button.getAttribute("aria-label").replace("玩家 ID ", "")));
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${names[0]}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${names[0]}"]`);
-    await page.type(`input[aria-label="玩家 ID ${names[0]}"]`, "KEEPME");
-    await page.type(`input[aria-label="PIN ${names[0]}"]`, "1234");
+    await fillField(page, `input[aria-label="玩家 ID ${names[0]}"]`, "KEEPME");
+    await fillField(page, `input[aria-label="PIN ${names[0]}"]`, "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction((name) => document.querySelector(`button[aria-label="玩家 ID ${name}"]`)?.textContent.trim() === "KEEPME", {}, names[0]);
 
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${names[1]}"]`);
     await page.waitForSelector(`input[aria-label="玩家 ID ${names[1]}"]`);
-    await page.type(`input[aria-label="玩家 ID ${names[1]}"]`, "DELME");
-    await page.type(`input[aria-label="PIN ${names[1]}"]`, "5678");
+    await fillField(page, `input[aria-label="玩家 ID ${names[1]}"]`, "DELME");
+    await fillField(page, `input[aria-label="PIN ${names[1]}"]`, "5678");
     await page.type(`input[aria-label="ID PayMe ${names[1]}"]`, "delmelink");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction((name) => document.querySelector(`button[aria-label="玩家 ID ${name}"]`)?.textContent.trim() === "DELME", {}, names[1]);
 
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${names[2]}"]`);
     await page.waitForSelector('button[aria-label="刪除 ID DELME"]');
     await page.click('button[aria-label="刪除 ID DELME"]');
@@ -2524,6 +2617,7 @@ test("deleting a registered ID needs confirmation and PIN, and does not come bac
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(page);
     await page.click(`button[aria-label="玩家 ID ${names[2]}"]`);
     await page.waitForSelector('button[aria-label="揀 ID KEEPME"]');
     assert.equal(await page.$('button[aria-label="揀 ID DELME"]'), null);
@@ -2578,7 +2672,8 @@ test("shared room panel shows the room code without helper text, link, or a copy
 });
 
 async function logoutSeatId(page, name) {
-  await page.click(`button[aria-label="玩家 ID ${name}"]`);
+  await enterSharedRoom(page);
+  await page.$eval(`button[aria-label="玩家 ID ${name}"]`, (button) => button.click());
   await clickButton(page, "登出 ID");
   await clickDialogButton(page, "登出 ID");
   await page.waitForFunction(() => !document.querySelector(".dialog") && !document.querySelector(".sheet"));
@@ -2642,8 +2737,8 @@ test("logging out an ID restores the seat name and photo from before login", { t
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await page.type('input[aria-label="玩家 ID 阿明"]', "RESTID");
-    await page.type('input[aria-label="PIN 阿明"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 阿明"]', "RESTID");
+    await fillField(page, 'input[aria-label="PIN 阿明"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.includes("睇 ID"));
@@ -2688,7 +2783,8 @@ test("logging out an ID restores the seat name and photo from before login", { t
 });
 
 test("setup logout restores the typed seat name and photo from before login", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2699,9 +2795,10 @@ test("setup logout restores the typed seat name and photo from before login", { 
     await page.goto(server.url, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await setPlayerPhoto(page, "南");
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 南"]');
-    await page.type('input[aria-label="玩家 ID 南"]', "SETUPID");
-    await page.type('input[aria-label="PIN 南"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 南"]', "SETUPID");
+    await fillField(page, 'input[aria-label="PIN 南"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.trim() === "SETUPID");
@@ -2734,9 +2831,10 @@ test("setup logout restores the typed seat name and photo from before login", { 
     await confirmSeatReplaceIfAsked(page);
     await page.waitForFunction(() => [...document.querySelectorAll("img")].some((img) => img.alt === "阿明 頭像"));
 
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 阿明"]');
-    await page.type('input[aria-label="玩家 ID 阿明"]', "SETUPID");
-    await page.type('input[aria-label="PIN 阿明"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 阿明"]', "SETUPID");
+    await fillField(page, 'input[aria-label="PIN 阿明"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.trim() === "SETUPID");
@@ -2754,6 +2852,7 @@ test("setup logout restores the typed seat name and photo from before login", { 
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -2832,11 +2931,12 @@ async function substituteSeat(page, currentName, nextName, id, pin = "1234") {
   });
   await page.waitForFunction((nextId) => document.body.innerText.includes(`ID 係 ${nextId}，之後唔可以改，確定？`), {}, id.toUpperCase());
   await clickButton(page, "確定");
-  await page.waitForFunction((name) => document.body.innerText.includes(name), {}, nextName);
+  await page.waitForFunction((name) => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.players?.includes(name), {}, nextName);
 }
 
 test("logging out after 換人 restores the name and photo from before that ID", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2845,6 +2945,7 @@ test("logging out after 換人 restores the name and photo from before that ID",
     });
     await page.setViewport({ width: 390, height: 844 });
     await startScoring(page, server.url);
+    await enterSharedRoom(page);
     await renameSeat(page, "南", "吸錢大嫂");
     await confirmSeatReplaceIfAsked(page);
     await page.waitForFunction(() => document.body.innerText.includes("吸錢大嫂"));
@@ -2884,11 +2985,13 @@ test("logging out after 換人 restores the name and photo from before that ID",
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
 test("logging out a substituted ID with no saved backup returns the seat default and clears the photo", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -2920,6 +3023,7 @@ test("logging out a substituted ID with no saved backup returns the seat default
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -2973,13 +3077,15 @@ test("previously registered IDs stay on this browser and are not copied from the
     await owner.setViewport({ width: 390, height: 844 });
     await owner.goto(server.url, { waitUntil: "domcontentloaded" });
     await owner.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(owner);
     await owner.click('button[aria-label="玩家 ID 東"]');
     await owner.waitForSelector('input[aria-label="玩家 ID 東"]');
-    await owner.type('input[aria-label="玩家 ID 東"]', "ALVIS");
-    await owner.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(owner, 'input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(owner, 'input[aria-label="PIN 東"]', "1234");
     await clickButton(owner, "鎖定 ID");
     await clickButton(owner, "確定");
     await owner.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.trim() === "ALVIS");
+    await enterSharedRoom(owner);
     await owner.click('button[aria-label="玩家 ID 南"]');
     await owner.waitForSelector('button[aria-label="揀 ID ALVIS"]');
 
@@ -3001,6 +3107,7 @@ test("previously registered IDs stay on this browser and are not copied from the
     });
     await fresh.reload({ waitUntil: "domcontentloaded" });
     await fresh.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await enterSharedRoom(fresh);
     await fresh.click('button[aria-label="玩家 ID 東"]');
     await fresh.waitForSelector('input[aria-label="玩家 ID 東"]');
     await fresh.waitForFunction(() => !document.body.innerText.includes("以前登記過嘅 ID"));
@@ -3009,10 +3116,10 @@ test("previously registered IDs stay on this browser and are not copied from the
     const cleaned = await fresh.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:player-ids") || "[]"));
     assert.deepEqual(cleaned, []);
 
-    await fresh.type('input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(fresh, 'input[aria-label="玩家 ID 東"]', "ALVIS");
     await fresh.evaluate(() => [...document.querySelectorAll("button")].find((button) => button.textContent.trim() === "鎖定 ID")?.click());
     await fresh.waitForFunction(() => document.body.innerText.includes("請輸入 4 位數字 PIN"));
-    await fresh.type('input[aria-label="PIN 東"]', "0000");
+    await fillField(fresh, 'input[aria-label="PIN 東"]', "0000");
     await clickButton(fresh, "鎖定 ID");
     await clickButton(fresh, "確定");
     await fresh.waitForFunction(() => document.body.innerText.includes("PIN 唔啱"));
@@ -3020,10 +3127,11 @@ test("previously registered IDs stay on this browser and are not copied from the
       input.value = "";
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await fresh.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(fresh, 'input[aria-label="PIN 東"]', "1234");
     await clickButton(fresh, "鎖定 ID");
     await clickButton(fresh, "確定");
     await fresh.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.trim() === "ALVIS");
+    await enterSharedRoom(fresh);
     await fresh.click('button[aria-label="玩家 ID 南"]');
     await fresh.waitForSelector('button[aria-label="揀 ID ALVIS"]');
   } finally {
@@ -3034,7 +3142,8 @@ test("previously registered IDs stay on this browser and are not copied from the
 });
 
 test("ID long-term records show lifetime wins, fan, losses, and money", { timeout: 90000 }, async () => {
-  const server = await startApp(null);
+  const pool = openDatabase();
+  const server = await startApp(pool);
   const browser = await launch();
   try {
     const page = await browser.newPage();
@@ -3046,10 +3155,11 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一手"));
+    await enterSharedRoom(page);
     await page.click('button[aria-label="玩家 ID 東"]');
     await page.waitForSelector('input[aria-label="玩家 ID 東"]');
-    await page.type('input[aria-label="玩家 ID 東"]', "ALVIS");
-    await page.type('input[aria-label="PIN 東"]', "1234");
+    await fillField(page, 'input[aria-label="玩家 ID 東"]', "ALVIS");
+    await fillField(page, 'input[aria-label="PIN 東"]', "1234");
     await clickButton(page, "鎖定 ID");
     await clickButton(page, "確定");
     await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 東"]')?.textContent.includes("睇 ID"));
@@ -3071,6 +3181,7 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
     assert.equal(playButtons.includes("即時賽果"), true);
     assert.equal(playButtons.includes("長期紀錄"), false);
 
+    await enterSharedRoom(page);
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
     await page.waitForFunction(() => document.body.innerText.includes("個人紀錄"));
     assert.equal(await page.evaluate(() => document.body.innerText.includes("睇長期紀錄")), false);
@@ -3117,6 +3228,7 @@ test("ID long-term records show lifetime wins, fan, losses, and money", { timeou
   } finally {
     await browser.close();
     await server.close();
+    await pool.end();
   }
 });
 
@@ -3392,7 +3504,7 @@ test("after 今場打完, 改正, 刪除, and 流局 stay gray until 新開一�
     assert.equal((await controlState(page, "新開一場")).disabled, false);
 
     await clickButton(page, "結算");
-    await clickButton(page, "今場打完");
+    await confirmFinishSession(page);
     await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     await page.waitForFunction(() => {
       const button = [...document.querySelectorAll(".sheet button")].find((el) => el.textContent.trim() === "今場打完");
@@ -3462,7 +3574,7 @@ test("after 今場打完, a mainland 雙響 stays locked", { timeout: 90000 }, a
     await recordMainlandDiscard(page, ["東", "西"], "南");
     await page.waitForFunction(() => document.body.innerText.includes("東、西 食糊 · 南出銃 · 雙響"));
     await clickButton(page, "結算");
-    await clickButton(page, "今場打完");
+    await confirmFinishSession(page);
     await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     await clickButton(page, "關閉");
     await page.waitForFunction(() => {
@@ -3514,7 +3626,7 @@ test("shared room locks 今場打完, 改正, 刪除, and 流局 on every phone"
     await guest.waitForFunction(() => document.body.innerText.includes("東 自摸 3番"), { timeout: 8000 });
 
     await clickButton(host, "結算");
-    await clickButton(host, "今場打完");
+    await confirmFinishSession(host);
     await host.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     await clickButton(host, "關閉");
     await guest.waitForFunction(() => {
@@ -3538,7 +3650,7 @@ test("shared room locks 今場打完, 改正, 刪除, and 流局 on every phone"
   }
 });
 
-test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { timeout: 90000 }, async () => {
+test("mainland long-term records show 包槓, 暗槓, and 補槓 counts", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);
   const browser = await launch();
@@ -3553,7 +3665,7 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     await clickButton(page, "大陸牌");
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
-    await recordMainland(page, "明槓", "東", "南");
+    await recordMainland(page, "包槓", "東", "南");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 1);
     await recordMainland(page, "暗槓", "東");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 2);
@@ -3561,22 +3673,23 @@ test("mainland long-term records show 明槓, 暗槓, and 補槓 counts", { time
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null")?.hands?.length === 3);
     await lockPlayerId(page, "東", "ALVIS");
     await clickButton(page, "結算");
-    await clickButton(page, "今場打完");
+    await confirmFinishSession(page);
     await page.waitForFunction(() => document.body.innerText.includes("已儲存今場紀錄"));
     await clickButton(page, "關閉");
+    await enterSharedRoom(page);
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
     await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
     const guangdongText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 廣東牌"]')?.innerText || "");
-    assert.equal(mainlandText.includes("明槓 1 · 暗槓 1 · 補槓 1"), true);
+    assert.equal(mainlandText.includes("包槓 1 · 暗槓 1 · 補槓 1"), true);
     const mainlandKongLines = mainlandText.split("\n").map((line) => line.trim()).filter(Boolean);
     const mainlandKongLossAt = mainlandKongLines.findIndex((line) => line.startsWith("輸咗 ") && line.includes("「其中出銃 ") && line.includes("「輸自摸 "));
     assert.equal(mainlandKongLossAt >= 0, true);
     assert.equal(mainlandKongLines[mainlandKongLossAt + 1], "包自摸 0 鋪");
     assert.equal(mainlandText.includes("包自摸 0 鋪"), true);
     assert.equal(mainlandText.includes("出銃包括包自摸。"), false);
-    assert.equal(guangdongText.includes("明槓"), false);
+    assert.equal(guangdongText.includes("包槓"), false);
     assert.equal(guangdongText.includes("出銃包括包自摸。"), false);
     const records = await page.evaluate(() => window.gwmjRecords.loadPlayerRecords("ALVIS"));
     assert.equal(records.byRule.mainland.lifetime.exposedKongs, 1);
@@ -3623,6 +3736,7 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
     await clickButton(page, "開始計分");
     await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
     await lockPlayerId(page, "東", "ALVISY");
+    await enterSharedRoom(page);
     await page.$eval('button[aria-label="玩家 ID 東"]', (button) => button.click());
     await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVISY"));
@@ -3652,7 +3766,7 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
   }
 });
 
-test("future mainland 20/40 games use the newly agreed self-draw and 明槓 amounts", { timeout: 90000 }, async () => {
+test("future mainland 20/40 games use the newly agreed self-draw and 包槓 amounts", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -3670,8 +3784,8 @@ test("future mainland 20/40 games use the newly agreed self-draw and 明槓 amou
     await recordMainland(page, "自摸", "東");
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
     await page.waitForFunction(() => document.body.innerText.includes("+$120"));
-    await recordMainland(page, "明槓", "南", "西");
-    await page.waitForFunction(() => document.body.innerText.includes("南 明槓 · 西打出"));
+    await recordMainland(page, "包槓", "南", "西");
+    await page.waitForFunction(() => document.body.innerText.includes("南 包槓 · 西打出"));
     const text = await page.evaluate(() => document.body.innerText);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
     assert.equal(text.includes("+$120"), true);
@@ -3873,7 +3987,7 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
   }
 });
 
-test("future mainland 10/20 games use the newly agreed self-draw and 明槓 amounts", { timeout: 90000 }, async () => {
+test("future mainland 10/20 games use the newly agreed self-draw and 包槓 amounts", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -3890,8 +4004,8 @@ test("future mainland 10/20 games use the newly agreed self-draw and 明槓 amou
     await recordMainland(page, "自摸", "東");
     await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
     await page.waitForFunction(() => document.body.innerText.includes("+$60"));
-    await recordMainland(page, "明槓", "南", "西");
-    await page.waitForFunction(() => document.body.innerText.includes("南 明槓 · 西打出"));
+    await recordMainland(page, "包槓", "南", "西");
+    await page.waitForFunction(() => document.body.innerText.includes("南 包槓 · 西打出"));
     const text = await page.evaluate(() => document.body.innerText);
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
     assert.equal(text.includes("+$60"), true);

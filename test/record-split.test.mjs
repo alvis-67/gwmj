@@ -266,7 +266,7 @@ test("record hand lines name the winner separately from the discarder", () => {
     player: "好撚勁的主席",
     kongBy: "exposed",
     discarder: "我要食胡呀！",
-  }), "好撚勁的主席 明槓 · 我要食胡呀！打出");
+  }), "好撚勁的主席 包槓 · 我要食胡呀！打出");
   assert.equal(recordHandLine({
     kind: "kong",
     player: "南",
@@ -286,7 +286,7 @@ test("room 8469 first hands read as winner then discarder", () => {
   assert.equal(recordHandLine(summary.hands[0]), "我要食胡呀！ 食糊 · 自摸西出銃");
   assert.equal(recordHandLine(summary.hands[1]), "吸錢大嫂 補槓");
   assert.equal(recordHandLine(summary.hands[2]), "好撚勁的主席 食糊 · 我要食胡呀！出銃");
-  assert.equal(recordHandLine(summary.hands[3]), "好撚勁的主席 明槓 · 我要食胡呀！打出");
+  assert.equal(recordHandLine(summary.hands[3]), "好撚勁的主席 包槓 · 我要食胡呀！打出");
 });
 
 test("client record helpers match the server split and hand lines", () => {
