@@ -163,6 +163,7 @@
         winnerId: hand.winnerId,
         winBy: hand.winBy,
         discarderId: hand.discarderId,
+        winnerIds: hand.winnerIds,
         playerId: hand.playerId,
         kongBy: hand.kongBy,
         scoreVersion: hand.scoreVersion,
