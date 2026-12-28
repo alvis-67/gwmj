@@ -314,12 +314,25 @@
     });
   }
 
+  var syncCache = { at: 0, value: null, pending: null };
+
   function syncAvailable() {
-    return fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
-      return Boolean(probe.res && probe.res.ok && probe.body && probe.body.available);
+    var now = Date.now();
+    if (syncCache.value !== null && now - syncCache.at < 30000) {
+      return Promise.resolve(syncCache.value);
+    }
+    if (syncCache.pending) return syncCache.pending;
+    syncCache.pending = fetchJson("/api/sync", { method: "GET" }).then(function (probe) {
+      var available = Boolean(probe.res && probe.res.ok && probe.body && probe.body.available);
+      syncCache.value = available;
+      syncCache.at = Date.now();
+      syncCache.pending = null;
+      return available;
     }).catch(function () {
+      syncCache.pending = null;
       return false;
     });
+    return syncCache.pending;
   }
 
   function loadRegistry() {
