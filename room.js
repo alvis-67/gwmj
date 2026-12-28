@@ -26,6 +26,44 @@
     } catch (err) {}
   }
 
+  function seatHasPlayerId(state, seat) {
+    if (!state || !Array.isArray(state.playerIds)) return false;
+    var id = state.playerIds[seat];
+    return typeof id === "string" && id.replace(/\s+/g, "") !== "";
+  }
+
+  function cleanLobbyLeftoverState(state) {
+    if (!state || typeof state !== "object" || Array.isArray(state)) return false;
+    if (state.started !== false) return false;
+    if (!Array.isArray(state.players) || state.players[1] !== "吸錢大嫂") return false;
+    if (seatHasPlayerId(state, 1)) return false;
+    state.players = state.players.slice();
+    state.players[1] = "南";
+    if (Array.isArray(state.avatars)) {
+      state.avatars = state.avatars.slice();
+      state.avatars[1] = null;
+    }
+    return true;
+  }
+
+  function cleanStoredLobbyKey(key) {
+    var raw = storageGet(key);
+    if (raw == null) return;
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return;
+    }
+    if (!cleanLobbyLeftoverState(parsed)) return;
+    storageSet(key, JSON.stringify(parsed));
+  }
+
+  function cleanLobbyLeftover() {
+    cleanStoredLobbyKey(STORAGE_KEY);
+    cleanStoredLobbyKey(BACKUP_KEY);
+  }
+
   function parseRoomCode(input) {
     if (input == null) return "";
     var text = String(input).trim();
@@ -155,6 +193,7 @@
         if (backup != null) storageSet(STORAGE_KEY, backup);
         else storageRemove(STORAGE_KEY);
         storageSet(MODE_KEY, "solo");
+        cleanLobbyLeftover();
       },
       startPoll: function () {
         client.alive = true;
@@ -205,8 +244,10 @@
             var mode = storageGet(MODE_KEY);
             if (mode && mode.indexOf("room:") === 0) client.restoreSolo();
             else if (!mode) storageSet(MODE_KEY, "solo");
+            cleanLobbyLeftover();
             return;
           }
+          cleanStoredLobbyKey(BACKUP_KEY);
           if (!room.code) {
             client.status = "房號唔啱。";
             return;
