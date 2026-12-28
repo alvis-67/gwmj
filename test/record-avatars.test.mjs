@@ -260,7 +260,7 @@ test("mainland record and correction sheets show avatars on every player choice"
 
     await clickButton(page, "記一筆");
     await page.waitForSelector(".sheet");
-    await clickSheetChoice(page, "記咩", "明槓");
+    await clickSheetChoice(page, "記咩", "包槓");
     await page.waitForFunction(() => [...document.querySelectorAll(".sheet legend")].some((el) => el.textContent === "邊個槓"));
     assertPlayerChoices(await sheetChoiceState(page, "邊個槓"), [
       { label: "東", name: "東", photo: false },
@@ -277,7 +277,7 @@ test("mainland record and correction sheets show avatars on every player choice"
     ]);
     await clickSheetChoice(page, "邊個打出", "東 打出");
     await clickButton(page, "確認入帳");
-    await page.waitForFunction(() => document.body.innerText.includes("南 明槓"));
+    await page.waitForFunction(() => document.body.innerText.includes("南 包槓"));
 
     const history = await page.evaluate(() => document.querySelectorAll(".hand-list .avatar-face").length);
     assert.equal(history, 0);

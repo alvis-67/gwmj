@@ -456,7 +456,7 @@
     if (hand.kind === "kong") {
       var player = hand.player || "";
       if (hand.kongBy === "exposed") {
-        return hand.discarder ? player + " 明槓 · " + hand.discarder + "打出" : player + " 明槓";
+        return hand.discarder ? player + " 包槓 · " + hand.discarder + "打出" : player + " 包槓";
       }
       if (hand.kongBy === "added") return player + " 補槓";
       return player + " 暗槓";

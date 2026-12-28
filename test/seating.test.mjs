@@ -70,7 +70,7 @@ async function openSetup(page, url) {
   await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
 }
 
-test("not-logged-in setup still shows names, 設定 ID, and can start", { timeout: 90000 }, async () => {
+test("not-logged-in setup still shows names and can start without 設定 ID", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -86,7 +86,9 @@ test("not-logged-in setup still shows names, 設定 ID, and can start", { timeou
       startDisabled: document.querySelector(".dock button.btn-primary")?.disabled ?? null,
       seats: document.querySelectorAll("button[aria-label^='坐底 ']").length,
     }));
-    assert.equal(setup.text.includes("設定 ID"), true);
+    assert.equal(setup.text.includes("設定 ID"), false);
+    assert.equal(setup.text.includes("加 PayMe"), false);
+    assert.equal(setup.text.includes("已加 PayMe"), false);
     assert.equal(setup.text.includes("玩家一"), true);
     assert.deepEqual(setup.labels, ["玩家一", "玩家二", "玩家三", "玩家四"]);
     assert.deepEqual(setup.names, ["東", "南", "西", "北"]);
@@ -414,7 +416,7 @@ test("lobby homepage logout clears the seated user from that seat", { timeout: 9
       return {
         text: document.body.innerText,
         names: [...document.querySelectorAll("label.name-field input")].map((input) => input.value),
-        idButtons: [...document.querySelectorAll("button")].map((button) => button.textContent.trim()).filter((label) => label === "HOME1" || label === "設定 ID"),
+        idButtons: [...document.querySelectorAll("button")].map((button) => button.textContent.trim()).filter((label) => label === "HOME1" || label === "設定 ID" || label === "睇 ID"),
         photos: [...document.querySelectorAll("img[alt$='頭像']")].map((img) => img.alt),
         startDisabled: document.querySelector(".dock button.btn-primary")?.disabled ?? null,
         seats: document.querySelectorAll("button[aria-label^='坐底 ']").length,
@@ -424,12 +426,13 @@ test("lobby homepage logout clears the seated user from that seat", { timeout: 9
       };
     });
     assert.equal(setup.seats, 0);
-    assert.equal(setup.text.includes("設定 ID"), true);
+    assert.equal(setup.text.includes("設定 ID"), false);
+    assert.equal(setup.text.includes("加 PayMe"), false);
     assert.equal(setup.text.includes("玩家一"), true);
     assert.deepEqual(setup.names, ["東", "南", "西", "北"]);
     assert.equal(setup.text.includes("阿南"), false);
     assert.equal(setup.text.includes("HOME1"), false);
-    assert.deepEqual(setup.idButtons, ["設定 ID", "設定 ID", "設定 ID", "設定 ID"]);
+    assert.deepEqual(setup.idButtons, []);
     assert.deepEqual(setup.photos, []);
     assert.equal(setup.startDisabled, false);
     assert.equal(setup.homeId, null);
@@ -477,7 +480,8 @@ test("lobby homepage logout leaves other seated players in place", { timeout: 90
       stored: JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null"),
     }));
     assert.deepEqual(setup.names, ["阿明", "南", "西", "北"]);
-    assert.equal(setup.idButtons.includes("玩家 ID 阿明"), true);
+    assert.equal(setup.idButtons.includes("玩家 ID 阿明"), false);
+    assert.equal(setup.idButtons.some((label) => label === "設定 ID" || label === "睇 ID" || label === "加 PayMe" || label === "已加 PayMe"), false);
     assert.equal(setup.stored.players[0], "阿明");
     assert.equal(setup.stored.playerIds[0], "MING");
     assert.equal(setup.stored.idLocked[0], true);
