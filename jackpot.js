@@ -165,6 +165,7 @@
         discarderId: hand.discarderId,
         playerId: hand.playerId,
         kongBy: hand.kongBy,
+        scoreVersion: hand.scoreVersion,
       })
       : scoreWin(game, hand);
     var base = scored.deltas.slice();

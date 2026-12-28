@@ -3351,9 +3351,12 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
     assert.equal(records.summaries[0].id, remote.id);
     assert.equal(records.summaries[0].hands.length, 122);
     assert.equal(records.byRule.mainland.lifetime.wins, 27);
+    assert.equal(records.byRule.mainland.lifetime.money, 460);
+    assert.equal(records.summaries[0].players.find((row) => row.id === "ALVISY").money, 460);
     assert.equal((sheet.match(/房 8469/g) || []).length, 1);
     assert.equal(sheet.includes("食糊鋪數 27"), true);
     assert.equal(sheet.includes("食糊鋪數 54"), false);
+    assert.equal(sheet.includes("累積贏輸 +$460"), true);
     const alvisyMainland = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVISY 大陸牌"]')?.innerText || "");
     const alvisyLines = alvisyMainland.split("\n").map((line) => line.trim()).filter(Boolean);
     const alvisyLossAt = alvisyLines.indexOf("輸咗 37 鋪，「其中出銃 24 鋪」，「輸自摸 13 鋪」。");
@@ -3364,6 +3367,104 @@ test("user ID records hide a leftover local duplicate of room 8469", { timeout: 
     await browser.close();
     await server.close();
     await pool.end();
+  }
+});
+
+test("future mainland 20/40 games use the newly agreed self-draw and 明槓 amounts", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await clickButton(page, "大陸牌");
+    await clickButton(page, "20/40");
+    await clickButton(page, "開始計分");
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    await recordMainland(page, "自摸", "東");
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
+    await page.waitForFunction(() => document.body.innerText.includes("+$120"));
+    await recordMainland(page, "明槓", "南", "西");
+    await page.waitForFunction(() => document.body.innerText.includes("南 明槓 · 西打出"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(text.includes("+$120"), true);
+    assert.equal(text.includes("+$60"), true);
+    assert.equal(stored.hands[0].scoreVersion, 2);
+    assert.equal(stored.hands[1].scoreVersion, 2);
+    assert.equal(stored.stakeId, "20-40");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("an in-progress mainland 20/40 game keeps old hand amounts and uses new amounts afterwards", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await seedStoredGame(page, server.url, {
+      version: 1,
+      ruleId: "mainland",
+      players: ["東", "南", "西", "北"],
+      stakeId: "20-40",
+      started: true,
+      hands: [
+        { id: "old-self", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null },
+      ],
+      substitutions: [],
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("東 自摸"));
+    let text = await page.evaluate(() => document.body.innerText);
+    assert.equal(text.includes("+$60"), true);
+    assert.equal(text.includes("+$120"), false);
+    await recordMainland(page, "自摸", "南");
+    await page.waitForFunction(() => document.body.innerText.includes("南 自摸"));
+    text = await page.evaluate(() => document.body.innerText);
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.hands[0].scoreVersion, undefined);
+    assert.equal(stored.hands[1].scoreVersion, 2);
+    assert.equal(text.includes("+$20"), true);
+    assert.equal(text.includes("+$100"), true);
+    assert.equal(text.includes("−$60"), true);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("reopening room 8469 still shows the stored mainland 20/40 seat totals", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await seedStoredGame(page, server.url, room8469);
+    await page.waitForFunction(() => document.body.innerText.includes("記一筆"));
+    const text = await page.evaluate(() => document.body.innerText);
+    const stats = await page.evaluate(() => window.gwmjRecords.currentGameStats(JSON.parse(localStorage.getItem("gd-mahjong:v1"))));
+    assert.equal(text.includes("+$460"), true);
+    assert.equal(stats.players.find((row) => row.id === "ALVISY").money, 460);
+    assert.equal(stats.players.find((row) => row.id === "DEREK").money, -300);
+    assert.equal(stats.players.find((row) => row.id === "JACKY").money, -300);
+    assert.equal(stats.players.find((row) => row.id === "REXHO1985").money, -20);
+    assert.equal(stats.players.find((row) => row.id === "SHIRLEY").money, -80);
+    assert.equal(stats.players.find((row) => !row.id && row.nickname === "吸錢大嫂").money, 240);
+  } finally {
+    await browser.close();
+    await server.close();
   }
 });
 

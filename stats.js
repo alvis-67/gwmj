@@ -121,6 +121,7 @@
           discarderId: hand.discarderId,
           playerId: hand.playerId,
           kongBy: hand.kongBy,
+          scoreVersion: hand.scoreVersion,
         }).deltas;
       }
       if (window.gwmjScoreGuangdong) {
@@ -255,6 +256,7 @@
         record.seatPlayerIds = [0, 1, 2, 3].map(function (seat) {
           return playerIdAtHand(game, seat, index);
         });
+        if (hand.scoreVersion === 2) record.scoreVersion = 2;
         return record;
       }),
       players: stats.players.map(function (row) {
