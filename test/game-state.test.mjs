@@ -36,7 +36,7 @@ test("canonical game keeps a discard, a self-draw, a draw, and a substitution", 
   assert.deepEqual(canonicalGame(state), state);
 });
 
-test("canonical Guangdong game keeps 包自摸 and rejects it on Mainland", () => {
+test("canonical Guangdong game keeps 包自摸", () => {
   const state = canonicalGame(game({
     hands: [
       { id: "h1", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 2, declaredFan: 5 },
@@ -51,13 +51,38 @@ test("canonical Guangdong game keeps 包自摸 and rejects it on Mainland", () =
   assert.equal(canonicalGame(game({
     hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: null, declaredFan: 3 }],
   })), null);
+});
+
+test("canonical mainland game keeps 包自摸 and rejects a missing responsible player", () => {
+  const state = canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1, scoreVersion: 2 }],
+    substitutions: [],
+  });
+  assert.equal(state.hands[0].winBy, "bao-self-draw");
+  assert.equal(state.hands[0].discarderId, 1);
+  assert.equal(state.hands[0].scoreVersion, 2);
+  assert.deepEqual(canonicalGame(state), state);
+  assert.equal(canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "20-40",
+    started: true,
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 0, scoreVersion: 2 }],
+    substitutions: [],
+  }), null);
   assert.equal(canonicalGame({
     version: 1,
     ruleId: "mainland",
     players: ["東", "南", "西", "北"],
     stakeId: "10-20",
     started: true,
-    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 1 }],
+    hands: [{ id: "h", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: null, scoreVersion: 2 }],
     substitutions: [],
   }), null);
 });

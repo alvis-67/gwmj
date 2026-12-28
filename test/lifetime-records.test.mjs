@@ -135,6 +135,40 @@ test("mainland lifetime stats keep wins, losses, and kong money without inventin
   assert.equal(ming.addedKongs, 0);
 });
 
+test("mainland lifetime records count 包自摸 separately from ordinary 出銃", () => {
+  const summary = finishedGameSummary(canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "南", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    playerIds: ["ALVIS", "MING", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 1, winBy: "discard", discarderId: 0, scoreVersion: 2 },
+      { id: "h2", kind: "win", winnerId: 2, winBy: "bao-self-draw", discarderId: 0, scoreVersion: 2 },
+      { id: "h3", kind: "win", winnerId: 3, winBy: "self-draw", discarderId: null, scoreVersion: 2 },
+    ],
+    substitutions: [],
+  }), {
+    id: "g-main-bao",
+    finishedAt: "2026-12-28T04:00:00.000Z",
+  });
+  const alvis = playerLifetimeStats([summary], "ALVIS");
+  assert.equal(alvis.wins, 0);
+  assert.equal(alvis.losses, 3);
+  assert.equal(alvis.discardLosses, 1);
+  assert.equal(alvis.baoSelfDrawLosses, 1);
+  assert.equal(alvis.selfDrawLosses, 1);
+  assert.equal(alvis.money, -60);
+  const sai = playerLifetimeStats([summary], "SAI");
+  assert.equal(sai.wins, 1);
+  assert.equal(sai.baoSelfDrawLosses, 0);
+  assert.equal(sai.money, 20);
+  assert.equal(summary.hands[1].winBy, "bao-self-draw");
+  assert.equal(summary.hands[1].discarder, "東");
+});
+
 test("hands after an ID leaves are not counted as that ID's later losses", () => {
   const summary = finishedGameSummary(canonicalGame(game({
     playerIds: ["REX", "MING", "SAI", "BAK"],
