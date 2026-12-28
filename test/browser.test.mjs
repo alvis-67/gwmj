@@ -2517,6 +2517,205 @@ test("setup logout restores the typed seat name and photo from before login", { 
   }
 });
 
+async function seedStoredGame(page, url, game) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.body.innerText.includes("開始計分") || document.body.innerText.includes("記一手") || document.body.innerText.includes("記一筆"));
+  await page.evaluate((state) => {
+    localStorage.setItem("gd-mahjong:v1", JSON.stringify(state));
+  }, game);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction((players) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem("gd-mahjong:v1") || "null");
+      return Boolean(stored && players.every((name, index) => stored.players?.[index] === name));
+    } catch {
+      return false;
+    }
+  }, {}, game.players);
+}
+
+async function setSeatPhoto(page, name, color = "#1f6feb") {
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("button")].some((button) => button.getAttribute("aria-label") === `影相 ${player}` || button.getAttribute("aria-label") === `重影 ${player}`);
+  }, {}, name);
+  await page.evaluate((player) => {
+    const button = [...document.querySelectorAll("button")].find((el) => {
+      const label = el.getAttribute("aria-label") || "";
+      return label === `影相 ${player}` || label === `重影 ${player}`;
+    });
+    button.click();
+  }, name);
+  await page.waitForFunction(() => {
+    return document.body.innerText.includes("影低") || document.body.innerText.includes("由相簿揀");
+  }, { timeout: 15000 });
+  const live = await page.evaluate(() => document.body.innerText.includes("影低"));
+  if (live) {
+    await clickButton(page, "影低");
+  } else {
+    await page.waitForSelector("input[data-avatar-file]", { visible: false });
+    await page.evaluate(async (fill) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 48;
+      canvas.height = 48;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = fill;
+      ctx.fillRect(0, 0, 48, 48);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+      const file = new File([blob], "seat.jpg", { type: "image/jpeg" });
+      const input = document.querySelector("input[data-avatar-file]");
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    }, color);
+  }
+  await page.waitForFunction((player) => {
+    return document.body.innerText.includes("係咪要取代？")
+      || [...document.querySelectorAll("img")].some((img) => img.alt === `${player} 頭像`);
+  }, {}, name);
+  await confirmSeatReplaceIfAsked(page);
+  await page.waitForFunction((player) => {
+    return [...document.querySelectorAll("img")].some((img) => img.alt === `${player} 頭像`);
+  }, {}, name);
+}
+
+async function substituteSeat(page, currentName, nextName, id, pin = "1234") {
+  await page.click(`button[aria-label="換人 ${currentName}"]`);
+  await page.waitForSelector('input[aria-label="新玩家名"]');
+  await fillField(page, 'input[aria-label="新玩家名"]', nextName);
+  await fillField(page, 'input[aria-label="新玩家 ID"]', id);
+  await fillField(page, 'input[aria-label="新玩家 PIN"]', pin);
+  await page.evaluate(() => {
+    const form = [...document.querySelectorAll(".rename-form")].at(-1);
+    const button = [...(form?.querySelectorAll("button") || [])].find((el) => el.textContent.trim() === "換人");
+    button?.click();
+  });
+  await page.waitForFunction((nextId) => document.body.innerText.includes(`ID 係 ${nextId}，之後唔可以改，確定？`), {}, id.toUpperCase());
+  await clickButton(page, "確定");
+  await page.waitForFunction((name) => document.body.innerText.includes(name), {}, nextName);
+}
+
+test("logging out after 換人 restores the name and photo from before that ID", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await startScoring(page, server.url);
+    await renameSeat(page, "南", "吸錢大嫂");
+    await confirmSeatReplaceIfAsked(page);
+    await page.waitForFunction(() => document.body.innerText.includes("吸錢大嫂"));
+    await setSeatPhoto(page, "吸錢大嫂", "#c0392b");
+    const before = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    const guestAvatar = before.avatars[1];
+    assert.equal(Boolean(guestAvatar), true);
+
+    await substituteSeat(page, "吸錢大嫂", "槓上自摸", "JACKY");
+    let stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.players[1], "槓上自摸");
+    assert.equal(stored.playerIds[1], "JACKY");
+    assert.deepEqual(stored.idSeatBackup[1], { name: "吸錢大嫂", avatar: guestAvatar });
+    assert.equal(stored.substitutions[0].left, "吸錢大嫂");
+    assert.equal(stored.substitutions[0].leftSeatBackup, null);
+
+    await setSeatPhoto(page, "槓上自摸", "#1f6feb");
+    const jackyPhoto = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")).avatars[1]);
+    assert.equal(Boolean(jackyPhoto), true);
+    assert.notEqual(jackyPhoto, guestAvatar);
+
+    await substituteSeat(page, "槓上自摸", "吸錢大嫂", "SHIRLEY", "5678");
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.players[1], "吸錢大嫂");
+    assert.equal(stored.playerIds[1], "SHIRLEY");
+    assert.deepEqual(stored.idSeatBackup[1], { name: "槓上自摸", avatar: jackyPhoto });
+
+    await logoutSeatId(page, "吸錢大嫂");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 槓上自摸"]')?.textContent.includes("設定 ID"));
+    stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.players[1], "槓上自摸");
+    assert.equal(stored.avatars[1], jackyPhoto);
+    assert.equal(stored.playerIds?.[1] || null, null);
+    assert.equal(stored.idSeatBackup?.[1] || null, null);
+    const profile = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:player-profiles") || "{}"));
+    assert.equal(profile.SHIRLEY.nickname, "吸錢大嫂");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("logging out a substituted ID with no saved backup returns the seat default and clears the photo", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
+    await seedStoredGame(page, server.url, {
+      version: 1,
+      ruleId: "mainland",
+      players: ["東", "吸錢大嫂", "西", "北"],
+      stakeId: "20-40",
+      started: true,
+      hands: [{ id: "h1", kind: "draw" }],
+      substitutions: [{ id: "s1", at: 1, seat: 1, left: "槓上自摸", leftId: "JACKY" }],
+      playerIds: [null, "SHIRLEY", null, null],
+      idLocked: [false, true, false, false],
+      avatars: [null, avatar, null, null],
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("吸錢大嫂"));
+    await logoutSeatId(page, "吸錢大嫂");
+    await page.waitForFunction(() => document.querySelector('button[aria-label="玩家 ID 南"]')?.textContent.includes("設定 ID"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.equal(stored.players[1], "南");
+    assert.equal(stored.avatars?.[1] || null, null);
+    assert.equal(stored.playerIds?.[1] || null, null);
+    assert.deepEqual(stored.players, ["東", "南", "西", "北"]);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
+test("an already logged-out leftover seat name is not rewritten on load", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
+    await seedStoredGame(page, server.url, {
+      version: 1,
+      ruleId: "mainland",
+      players: ["東", "吸錢大嫂", "西", "北"],
+      stakeId: "20-40",
+      started: false,
+      hands: [],
+      substitutions: [],
+      avatars: [null, avatar, null, null],
+    });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
+    assert.deepEqual(stored.players, ["東", "吸錢大嫂", "西", "北"]);
+    assert.equal(Boolean(stored.avatars?.[1]), true);
+    assert.equal(stored.playerIds, undefined);
+    const names = await page.$$eval(".name-field input", (inputs) => inputs.map((input) => input.value));
+    assert.deepEqual(names, ["東", "吸錢大嫂", "西", "北"]);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
+
 test("previously registered IDs stay on this browser and are not copied from the system list", { timeout: 90000 }, async () => {
   const pool = openDatabase();
   const server = await startApp(pool);
