@@ -2923,7 +2923,7 @@ test("logging out a substituted ID with no saved backup returns the seat default
   }
 });
 
-test("an already logged-out leftover seat name is not rewritten on load", { timeout: 90000 }, async () => {
+test("an already logged-out leftover lobby seat is reset to 南 on load", { timeout: 90000 }, async () => {
   const server = await startApp(null);
   const browser = await launch();
   try {
@@ -2933,7 +2933,11 @@ test("an already logged-out leftover seat name is not rewritten on load", { time
     });
     await page.setViewport({ width: 390, height: 844 });
     const avatar = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q==";
-    await seedStoredGame(page, server.url, {
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.evaluate((state) => {
+      localStorage.setItem("gd-mahjong:v1", JSON.stringify(state));
+    }, {
       version: 1,
       ruleId: "mainland",
       players: ["東", "吸錢大嫂", "西", "北"],
@@ -2943,13 +2947,14 @@ test("an already logged-out leftover seat name is not rewritten on load", { time
       substitutions: [],
       avatars: [null, avatar, null, null],
     });
+    await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("gd-mahjong:v1")));
-    assert.deepEqual(stored.players, ["東", "吸錢大嫂", "西", "北"]);
-    assert.equal(Boolean(stored.avatars?.[1]), true);
+    assert.deepEqual(stored.players, ["東", "南", "西", "北"]);
+    assert.equal(stored.avatars?.[1] || null, null);
     assert.equal(stored.playerIds, undefined);
     const names = await page.$$eval(".name-field input", (inputs) => inputs.map((input) => input.value));
-    assert.deepEqual(names, ["東", "吸錢大嫂", "西", "北"]);
+    assert.deepEqual(names, ["東", "南", "西", "北"]);
   } finally {
     await browser.close();
     await server.close();
