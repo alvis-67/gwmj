@@ -465,6 +465,7 @@
       winFans: [],
       losses: 0,
       discardLosses: 0,
+      baoSelfDrawLosses: 0,
       selfDrawLosses: 0,
       money: 0,
       showFan: false,
@@ -482,6 +483,7 @@
       winFans: [],
       losses: 0,
       discardLosses: 0,
+      baoSelfDrawLosses: 0,
       selfDrawLosses: 0,
       money: 0,
       showFan: false,
@@ -517,10 +519,17 @@
           }
           continue;
         }
-        if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") {
+        if (hand.winBy === "discard") {
           if (canonicalPlayerId(hand.discarderPlayerId) === id) {
             result.losses += 1;
             result.discardLosses += 1;
+          }
+          continue;
+        }
+        if (hand.winBy === "bao-self-draw") {
+          if (canonicalPlayerId(hand.discarderPlayerId) === id) {
+            result.losses += 1;
+            result.baoSelfDrawLosses += 1;
           }
           continue;
         }

@@ -119,6 +119,7 @@ test("lifetime, monthly, and yearly totals stay separate for Guangdong and mainl
   assert.deepEqual(gd.winFans, [5]);
   assert.equal(gd.losses, 1);
   assert.equal(gd.discardLosses, 1);
+  assert.equal(gd.baoSelfDrawLosses, 0);
   assert.equal(gd.selfDrawLosses, 0);
   assert.equal(gd.money, gdMoney);
   assert.equal(gd.showFan, true);
@@ -127,6 +128,7 @@ test("lifetime, monthly, and yearly totals stay separate for Guangdong and mainl
   assert.deepEqual(ml.winFans, []);
   assert.equal(ml.losses, 1);
   assert.equal(ml.discardLosses, 0);
+  assert.equal(ml.baoSelfDrawLosses, 0);
   assert.equal(ml.selfDrawLosses, 1);
   assert.equal(ml.money, mlMoney);
   assert.equal(ml.showFan, false);
@@ -318,6 +320,32 @@ test("client record helpers match the server split and hand lines", () => {
   assert.equal(clientLife.exposedKongs, serverLife.exposedKongs);
   assert.equal(clientLife.concealedKongs, serverLife.concealedKongs);
   assert.equal(clientLife.addedKongs, serverLife.addedKongs);
+  assert.equal(serverLife.baoSelfDrawLosses, 0);
+  assert.equal(clientLife.baoSelfDrawLosses, serverLife.baoSelfDrawLosses);
+});
+
+test("client lifetime stats list 包自摸 separately from ordinary discard losses", () => {
+  const summary = finishedGameSummary(guangdongGame({
+    hands: [
+      { id: "h1", kind: "win", winnerId: 1, winBy: "discard", discarderId: 0, declaredFan: 4 },
+      { id: "h2", kind: "win", winnerId: 2, winBy: "bao-self-draw", discarderId: 0, declaredFan: 6 },
+      { id: "h3", kind: "win", winnerId: 1, winBy: "self-draw", discarderId: null, declaredFan: 3 },
+    ],
+  }), {
+    id: "g-bao-life",
+    finishedAt: "2026-12-23T04:00:00.000Z",
+  });
+  const serverLife = recordsByRule([summary], "ALVIS").guangdong.lifetime;
+  const client = loadClientRecords();
+  const clientLife = client.recordsByRule([summary], "ALVIS").guangdong.lifetime;
+  assert.equal(serverLife.losses, 3);
+  assert.equal(serverLife.discardLosses, 1);
+  assert.equal(serverLife.baoSelfDrawLosses, 1);
+  assert.equal(serverLife.selfDrawLosses, 1);
+  assert.equal(clientLife.discardLosses, serverLife.discardLosses);
+  assert.equal(clientLife.baoSelfDrawLosses, serverLife.baoSelfDrawLosses);
+  assert.equal(clientLife.selfDrawLosses, serverLife.selfDrawLosses);
+  assert.equal(clientLife.losses, clientLife.discardLosses + clientLife.baoSelfDrawLosses + clientLife.selfDrawLosses);
 });
 
 test("user ID records hide a leftover local copy of the same saved session", async () => {

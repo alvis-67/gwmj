@@ -45,29 +45,36 @@ test("lifetime stats count wins, capped fan, discard losses, 包自摸, self-dra
   assert.equal(alvis.wins, 2);
   assert.deepEqual(alvis.winFans, [5, 8]);
   assert.equal(alvis.losses, 3);
-  assert.equal(alvis.discardLosses, 2);
+  assert.equal(alvis.discardLosses, 1);
+  assert.equal(alvis.baoSelfDrawLosses, 1);
   assert.equal(alvis.selfDrawLosses, 1);
-  assert.equal(alvis.losses, alvis.discardLosses + alvis.selfDrawLosses);
+  assert.equal(alvis.losses, alvis.discardLosses + alvis.baoSelfDrawLosses + alvis.selfDrawLosses);
   assert.equal(alvis.showFan, true);
   assert.equal(alvis.money, summary.players.find((row) => row.id === "ALVIS").money);
 
   const ming = playerLifetimeStats([summary], "MING");
   assert.equal(ming.wins, 2);
   assert.equal(ming.discardLosses, 1);
+  assert.equal(ming.baoSelfDrawLosses, 0);
   assert.equal(ming.selfDrawLosses, 1);
   assert.equal(ming.losses, 2);
+  assert.equal(ming.losses, ming.discardLosses + ming.baoSelfDrawLosses + ming.selfDrawLosses);
 
   const sai = playerLifetimeStats([summary], "SAI");
   assert.equal(sai.wins, 1);
   assert.equal(sai.discardLosses, 1);
+  assert.equal(sai.baoSelfDrawLosses, 0);
   assert.equal(sai.selfDrawLosses, 2);
   assert.equal(sai.losses, 3);
+  assert.equal(sai.losses, sai.discardLosses + sai.baoSelfDrawLosses + sai.selfDrawLosses);
 
   const bak = playerLifetimeStats([summary], "BAK");
   assert.equal(bak.wins, 1);
   assert.equal(bak.discardLosses, 0);
+  assert.equal(bak.baoSelfDrawLosses, 0);
   assert.equal(bak.selfDrawLosses, 2);
   assert.equal(bak.losses, 2);
+  assert.equal(bak.losses, bak.discardLosses + bak.baoSelfDrawLosses + bak.selfDrawLosses);
 });
 
 test("old summaries without countedFan use declared fan against the 8-fan cap", () => {
@@ -115,6 +122,7 @@ test("mainland lifetime stats keep wins, losses, and kong money without inventin
   assert.equal(alvis.showFan, false);
   assert.equal(alvis.losses, 1);
   assert.equal(alvis.discardLosses, 1);
+  assert.equal(alvis.baoSelfDrawLosses, 0);
   assert.equal(alvis.selfDrawLosses, 0);
   assert.equal(alvis.money, summary.players.find((row) => row.id === "ALVIS").money);
   assert.equal(alvis.money < 0, true);
@@ -171,7 +179,10 @@ test("player records view includes lifetime totals for that ID", async () => {
   assert.equal(ming.lifetime.wins, 0);
   assert.equal(ming.lifetime.losses, 1);
   assert.equal(ming.lifetime.discardLosses, 1);
+  assert.equal(ming.lifetime.baoSelfDrawLosses, 0);
   assert.equal(ming.byRule.guangdong.lifetime.discardLosses, 1);
+  assert.equal(ming.byRule.guangdong.lifetime.baoSelfDrawLosses, 0);
   assert.equal(ming.byRule.mainland.lifetime.losses, 0);
+  assert.equal(ming.byRule.mainland.lifetime.baoSelfDrawLosses, 0);
   await pool.end();
 });
