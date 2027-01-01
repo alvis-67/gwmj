@@ -67,7 +67,47 @@
   }
 
   function emptyRow(id, nickname) {
-    return { id: id || null, nickname: nickname || "", wins: 0, fan8: 0, fan9: 0, fan10: 0, selfDrawWins: 0, discardWins: 0, money: 0 };
+    return {
+      id: id || null,
+      nickname: nickname || "",
+      wins: 0,
+      fan8: 0,
+      fan9: 0,
+      fan10: 0,
+      selfDrawWins: 0,
+      discardWins: 0,
+      kongs: 0,
+      exposedKongs: 0,
+      concealedKongs: 0,
+      addedKongs: 0,
+      money: 0
+    };
+  }
+
+  function addKongCount(row, kongBy) {
+    row.kongs += 1;
+    if (kongBy === "exposed") row.exposedKongs += 1;
+    else if (kongBy === "concealed") row.concealedKongs += 1;
+    else if (kongBy === "added") row.addedKongs += 1;
+  }
+
+  function rowForHand(game, tenures, rows, seat, index) {
+    var id = playerIdAtHand(game, seat, index);
+    var nickname = nicknameAtHand(game, seat, index);
+    var cover = null;
+    for (var c = 0; c < tenures.length; c += 1) {
+      if (tenures[c].seat === seat && index >= tenures[c].from && index < tenures[c].to) cover = tenures[c];
+    }
+    if (!cover) {
+      var handCount = game && game.hands ? game.hands.length : 0;
+      for (var f = 0; f < tenures.length; f += 1) {
+        if (tenures[f].seat === seat && tenures[f].to === handCount) cover = tenures[f];
+      }
+    }
+    var key = rowKey(id, seat, cover ? cover.from : 0, nickname);
+    var row = rows[key] || emptyRow(id, nickname);
+    row.nickname = nickname || row.nickname;
+    return { key: key, row: row };
   }
 
   function rowKey(id, seat, from, nickname) {
@@ -173,15 +213,8 @@
       var winnerSeats = mainlandWinnerSeats(game, hand);
       for (var w = 0; w < winnerSeats.length; w += 1) {
         var seat = winnerSeats[w];
-        var id = playerIdAtHand(game, seat, h);
-        var nickname = nicknameAtHand(game, seat, h);
-        var cover = null;
-        for (var c = 0; c < tenures.length; c += 1) {
-          if (tenures[c].seat === seat && h >= tenures[c].from && h < tenures[c].to) cover = tenures[c];
-        }
-        var winKey = rowKey(id, seat, cover ? cover.from : 0, nickname);
-        var winRow = rows[winKey] || emptyRow(id, nickname);
-        winRow.nickname = nickname || winRow.nickname;
+        var found = rowForHand(game, tenures, rows, seat, h);
+        var winRow = found.row;
         winRow.wins += 1;
         if (hand.winBy === "self-draw") winRow.selfDrawWins += 1;
         if (hand.winBy === "discard" || hand.winBy === "bao-self-draw") winRow.discardWins += 1;
@@ -191,7 +224,16 @@
           if (counted === 9) winRow.fan9 += 1;
           if (counted === 10) winRow.fan10 += 1;
         }
-        rows[winKey] = winRow;
+        rows[found.key] = winRow;
+      }
+    }
+    if (!guangdong) {
+      for (var k = 0; k < hands.length; k += 1) {
+        var kong = hands[k];
+        if (!kong || kong.kind !== "kong") continue;
+        var kongFound = rowForHand(game, tenures, rows, kong.playerId, k);
+        addKongCount(kongFound.row, kong.kongBy);
+        rows[kongFound.key] = kongFound.row;
       }
     }
     var list = Object.keys(rows).map(function (key) { return rows[key]; });

@@ -238,6 +238,9 @@ test("mainland stats count wins only", () => {
   assert.equal(stats.players.find((row) => row.id === "MING").wins, 0);
   assert.equal(stats.players.find((row) => row.id === "ALVIS").fan8, 0);
   assert.equal(stats.players.find((row) => row.id === "ALVIS").fan9, 0);
+  assert.equal(stats.players.find((row) => row.id === "ALVIS").kongs, 0);
+  assert.equal(stats.players.find((row) => row.id === "MING").kongs, 1);
+  assert.equal(stats.players.find((row) => row.id === "MING").concealedKongs, 1);
 });
 
 test("mainland current-game stats count 包自摸 as an 出銃 win", () => {
