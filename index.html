@@ -454,6 +454,14 @@ function GwmjIdStats({ game }) {
             gwmjShownCount("出銃", row.discardWins)
           ]);
           if (ways) lines.push(ways);
+          if (!guangdong) {
+            lines.push("開槓 " + (Number(row.kongs) || 0));
+            lines.push(
+              "包槓 " + (Number(row.exposedKongs) || 0)
+              + " · 暗槓 " + (Number(row.concealedKongs) || 0)
+              + " · 補槓 " + (Number(row.addedKongs) || 0)
+            );
+          }
           return w.jsxs("li", {
             className: "id-stats-row",
             children: [

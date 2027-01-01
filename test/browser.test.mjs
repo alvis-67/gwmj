@@ -2248,6 +2248,8 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
     assert.equal(north.includes("食糊"), false);
     assert.equal(north.includes("出銃"), false);
     assert.equal(statsText.includes("BAK"), true);
+    assert.equal(statsText.includes("開槓"), false);
+    assert.equal(statsText.includes("包槓"), false);
 
     const mainlandContext = await browser.createBrowserContext();
     const mainland = await mainlandContext.newPage();
@@ -2265,6 +2267,8 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
     assert.equal(mainlandStats.includes("食糊"), false);
     assert.equal(mainlandStats.includes("自摸"), false);
     assert.equal(mainlandStats.includes("出銃"), false);
+    assert.equal(mainlandStats.includes("開槓 0"), true);
+    assert.equal(mainlandStats.includes("包槓 0 · 暗槓 0 · 補槓 0"), true);
     await recordMainland(mainland, "自摸", "東");
     await recordMainland(mainland, "出銃", "南", "西");
     await mainland.waitForFunction(() => document.querySelector(".id-stats")?.innerText.includes("自摸 1"));
@@ -2276,9 +2280,12 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
     assert.equal(mainlandEast.includes("食糊 1"), true);
     assert.equal(mainlandEast.includes("自摸 1"), true);
     assert.equal(mainlandEast.includes("出銃"), false);
+    assert.equal(mainlandEast.includes("開槓 0"), true);
     assert.equal(mainlandSouth.includes("食糊 1"), true);
     assert.equal(mainlandSouth.includes("出銃 1"), true);
+    assert.equal(mainlandSouth.includes("開槓 0"), true);
     assert.equal(mainlandWest.includes("食糊"), false);
+    assert.equal(mainlandWest.includes("開槓 0"), true);
     assert.equal(documentHasFan(mainlandStats), false);
     await mainlandContext.close();
   } finally {
@@ -2291,6 +2298,56 @@ test("今場統計 hides zero counts and shows 9番, own 自摸 wins, and own �
 function documentHasFan(text) {
   return text.includes("8番") || text.includes("9番") || text.includes("10番");
 }
+
+const room9329 = JSON.parse(fs.readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures", "room-9329.json"),
+  "utf8",
+));
+
+test("今場統計 shows each person's 開槓 counts for mainland room 9329, including zeros after substitution", { timeout: 90000 }, async () => {
+  const server = await startApp(null);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.body.innerText.includes("開始計分"));
+    await page.evaluate((state) => {
+      localStorage.setItem("gd-mahjong:v1", JSON.stringify(state));
+    }, canonicalGame(room9329));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => document.querySelector(".id-stats")?.innerText.includes("開槓 16"));
+    const rows = await page.evaluate(() => [...document.querySelectorAll(".id-stats-row")].map((row) => row.innerText));
+    const byId = (id) => rows.find((row) => row.includes(id));
+    const alvis = byId("ALVISY");
+    const shirley = byId("SHIRLEY");
+    const derek = byId("DEREK");
+    const rex = byId("REXHO1985");
+    const vic = byId("VIC");
+    assert.equal(alvis.includes("坪輋金城武"), true);
+    assert.equal(alvis.includes("開槓 16"), true);
+    assert.equal(alvis.includes("包槓 8 · 暗槓 2 · 補槓 6"), true);
+    assert.equal(shirley.includes("開槓 12"), true);
+    assert.equal(shirley.includes("包槓 8 · 暗槓 0 · 補槓 4"), true);
+    assert.equal(derek.includes("開槓 8"), true);
+    assert.equal(derek.includes("包槓 7 · 暗槓 1 · 補槓 0"), true);
+    assert.equal(rex.includes("我要食胡呀！"), true);
+    assert.equal(rex.includes("開槓 7"), true);
+    assert.equal(rex.includes("包槓 3 · 暗槓 1 · 補槓 3"), true);
+    assert.equal(vic.includes("搭棚佬"), true);
+    assert.equal(vic.includes("開槓 0"), true);
+    assert.equal(vic.includes("包槓 0 · 暗槓 0 · 補槓 0"), true);
+    const stats = await page.evaluate(() => window.gwmjRecords.currentGameStats(JSON.parse(localStorage.getItem("gd-mahjong:v1"))));
+    assert.equal(stats.players.find((row) => row.id === "REXHO1985").kongs, 7);
+    assert.equal(stats.players.find((row) => row.id === "VIC").kongs, 0);
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});
 
 test("今場打完 saves the session without clearing hands, and 新開一場 does not duplicate it", { timeout: 90000 }, async () => {
   const pool = openDatabase();
