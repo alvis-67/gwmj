@@ -937,6 +937,100 @@
     };
   }
 
+  var RANKING_DEFAULT_YEAR = "2027";
+  var RANKING_DEFAULT_RULE_ID = "guangdong";
+
+  function rankingDefaultYear() {
+    return RANKING_DEFAULT_YEAR;
+  }
+
+  function rankingDefaultRuleId() {
+    return RANKING_DEFAULT_RULE_ID;
+  }
+
+  function summaryYear(summary) {
+    return periodKey(summary && summary.finishedAt, "year");
+  }
+
+  function summariesForRanking(summaries, ruleId, year) {
+    var wantedRule = ruleId === "mainland" ? "mainland" : "guangdong";
+    var wantedYear = year == null || year === "" ? null : String(year);
+    var list = [];
+    var source = uniqueSummaries(summaries || []);
+    for (var i = 0; i < source.length; i += 1) {
+      if (recordRuleId(source[i]) !== wantedRule) continue;
+      if (wantedYear && summaryYear(source[i]) !== wantedYear) continue;
+      list.push(source[i]);
+    }
+    return list;
+  }
+
+  function rankingYearsFromSummaries(summaries, playerId) {
+    var years = {};
+    years[RANKING_DEFAULT_YEAR] = true;
+    var wanted = canonicalPlayerId(playerId);
+    var list = uniqueSummaries(summaries || []);
+    if (wanted) {
+      for (var i = 0; i < list.length; i += 1) {
+        if (idsInSummary(list[i]).indexOf(wanted) === -1) continue;
+        var year = summaryYear(list[i]);
+        if (year) years[year] = true;
+      }
+    }
+    return Object.keys(years).sort().reverse();
+  }
+
+  function unlabeledRankingYears(summaries, playerId) {
+    var years = {};
+    var wanted = canonicalPlayerId(playerId);
+    var list = uniqueSummaries(summaries || []);
+    if (!wanted) return [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (idsInSummary(list[i]).indexOf(wanted) === -1) continue;
+      if (storedRuleId(list[i]) != null) continue;
+      var year = summaryYear(list[i]);
+      if (year) years[year] = true;
+    }
+    return Object.keys(years).sort().reverse();
+  }
+
+  function rankingBoardFromSummaries(summaries, playerId) {
+    var defaultYear = rankingDefaultYear();
+    var defaultRuleId = rankingDefaultRuleId();
+    var years = rankingYearsFromSummaries(summaries, playerId);
+    var byRule = {
+      guangdong: { years: {} },
+      mainland: { years: {} },
+    };
+    var rules = ["guangdong", "mainland"];
+    for (var r = 0; r < rules.length; r += 1) {
+      for (var y = 0; y < years.length; y += 1) {
+        byRule[rules[r]].years[years[y]] = rankingFromSummaries(
+          summariesForRanking(summaries, rules[r], years[y]),
+          playerId,
+        );
+      }
+    }
+    var current = byRule[defaultRuleId].years[defaultYear] || {
+      empty: true,
+      metric: "shared-session-money",
+      tieBreak: "id-asc",
+      rows: [],
+    };
+    return {
+      empty: current.empty,
+      metric: current.metric,
+      tieBreak: current.tieBreak,
+      rows: current.rows,
+      defaultYear: defaultYear,
+      defaultRuleId: defaultRuleId,
+      years: years,
+      byRule: byRule,
+      unlabeledYears: unlabeledRankingYears(summaries, playerId),
+      unlabeledRuleTreatment: "guangdong",
+    };
+  }
+
   var root = typeof window === "undefined" ? globalThis : window;
   root.gwmjRecords = {
     LOCAL_KEY: LOCAL_KEY,
@@ -957,5 +1051,10 @@
     loadRecords: loadRecords,
     loadPlayerRecords: loadPlayerRecords,
     rankingFromSummaries: rankingFromSummaries,
+    rankingDefaultYear: rankingDefaultYear,
+    rankingDefaultRuleId: rankingDefaultRuleId,
+    summaryYear: summaryYear,
+    summariesForRanking: summariesForRanking,
+    rankingBoardFromSummaries: rankingBoardFromSummaries,
   };
 })();
