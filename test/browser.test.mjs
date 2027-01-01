@@ -3979,7 +3979,7 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
         body: JSON.stringify({
           summary: {
             id: "home-rank-1",
-            finishedAt: "2026-12-20T04:00:00.000Z",
+            finishedAt: "2027-01-02T04:00:00.000Z",
             roomCode: "6203",
             ruleId: "guangdong",
             players: [
@@ -3995,6 +3995,10 @@ test("homepage ID login saves settings and ranks shared sessions", { timeout: 12
     await clickButton(page, "排名榜");
     await page.waitForFunction(() => document.body.innerText.includes("1. 阿東"));
     const rankingText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    const rankingYear = await page.evaluate(() => document.querySelector('[aria-label="排名榜年份"] [aria-checked="true"]')?.textContent.trim() || "");
+    const rankingRule = await page.evaluate(() => document.querySelector('[aria-label="排名榜玩法"] [aria-checked="true"]')?.textContent.trim() || "");
+    assert.equal(rankingYear, "2027年");
+    assert.equal(rankingRule, "廣東牌");
     assert.equal(rankingText.includes("HOME1"), true);
     assert.equal(rankingText.includes("MING"), true);
     assert.equal(rankingText.includes("+$24") || rankingText.includes("+$24"), true);
@@ -4152,5 +4156,129 @@ test("correcting an old mainland 10/20 hand keeps the original scoreVersion 2 am
   } finally {
     await browser.close();
     await server.close();
+  }
+});
+
+test("ranking board splits Guangdong and mainland by year and defaults to 2027", { timeout: 120000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "RANK1", pin: "1234", nickname: "東仔" }),
+      });
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "MING", pin: "5678", nickname: "南", payme: "https://payme.hsbc/mingpay" }),
+      });
+      const records = [
+        {
+          id: "rank-gd-2027",
+          finishedAt: "2027-01-02T04:00:00.000Z",
+          roomCode: "1111",
+          ruleId: "guangdong",
+          players: [
+            { id: "RANK1", nickname: "東仔", money: 40 },
+            { id: "MING", nickname: "南", money: -40 },
+          ],
+          hands: [],
+        },
+        {
+          id: "rank-ml-2027",
+          finishedAt: "2027-03-01T04:00:00.000Z",
+          roomCode: "2222",
+          ruleId: "mainland",
+          players: [
+            { id: "RANK1", nickname: "東仔", money: 80 },
+            { id: "MING", nickname: "南", money: -80 },
+          ],
+          hands: [],
+        },
+        {
+          id: "rank-gd-2026",
+          finishedAt: "2026-12-20T04:00:00.000Z",
+          roomCode: "3333",
+          ruleId: "guangdong",
+          players: [
+            { id: "RANK1", nickname: "東仔", money: 12 },
+            { id: "BOB", nickname: "西", money: -12 },
+          ],
+          hands: [],
+        },
+        {
+          id: "rank-old-2027",
+          finishedAt: "2027-02-01T00:00:00.000Z",
+          roomCode: "4444",
+          players: [
+            { id: "RANK1", nickname: "東仔", money: 8 },
+            { id: "MING", nickname: "南", money: -8 },
+          ],
+          hands: [],
+        },
+      ];
+      for (const summary of records) {
+        await fetch("/api/records", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ summary }),
+        });
+      }
+    });
+    await clickButton(page, "ID 登入");
+    await page.waitForSelector('input[aria-label="首頁玩家 ID"]');
+    await page.type('input[aria-label="首頁玩家 ID"]', "RANK1");
+    await page.type('input[aria-label="首頁 PIN"]', "1234");
+    await clickButton(page, "登入");
+    await page.waitForFunction(() => document.body.innerText.includes("已登入 RANK1"));
+    await clickButton(page, "排名榜");
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 廣東牌 2027"]'));
+    const defaultYear = await page.evaluate(() => document.querySelector('[aria-label="排名榜年份"] [aria-checked="true"]')?.textContent.trim() || "");
+    const defaultRule = await page.evaluate(() => document.querySelector('[aria-label="排名榜玩法"] [aria-checked="true"]')?.textContent.trim() || "");
+    const guangdong2027 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(defaultYear, "2027年");
+    assert.equal(defaultRule, "廣東牌");
+    assert.equal(guangdong2027.includes("+$48"), true);
+    assert.equal(guangdong2027.includes("+$80"), false);
+    assert.equal(guangdong2027.includes("BOB"), false);
+    assert.equal(guangdong2027.includes("payme.hsbc"), false);
+    assert.equal(guangdong2027.includes("5678"), false);
+
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.sheet [aria-label="排名榜玩法"] button')]
+        .find((el) => el.textContent.trim() === "大陸牌");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 大陸牌 2027"]'));
+    const mainland2027 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(mainland2027.includes("+$80"), true);
+    assert.equal(mainland2027.includes("+$48"), false);
+
+    await clickButton(page, "2026年");
+    await page.waitForFunction(() => document.body.innerText.includes("2026年未有同你打過嘅大陸牌完場紀錄。"));
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.sheet [aria-label="排名榜玩法"] button')]
+        .find((el) => el.textContent.trim() === "廣東牌");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 廣東牌 2026"]'));
+    const guangdong2026 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(guangdong2026.includes("+$12"), true);
+    assert.equal(guangdong2026.includes("BOB"), true);
+    assert.equal(guangdong2026.includes("MING"), false);
+    assert.equal(guangdong2026.includes("+$48"), false);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
   }
 });

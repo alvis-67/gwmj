@@ -515,12 +515,14 @@
   function loadRanking(id) {
     var canon = canonicalPlayerId(id);
     if (!canon) return Promise.resolve({ ok: false, error: "未登入 ID。" });
-    var localView = window.gwmjRecords && window.gwmjRecords.rankingFromSummaries
-      ? window.gwmjRecords.rankingFromSummaries(
-        window.gwmjRecords.readLocalRecords ? window.gwmjRecords.readLocalRecords() : [],
-        canon,
-      )
-      : { empty: true, rows: [], metric: "shared-session-money", tieBreak: "id-asc" };
+    var localRecords = window.gwmjRecords && window.gwmjRecords.readLocalRecords
+      ? window.gwmjRecords.readLocalRecords()
+      : [];
+    var localView = window.gwmjRecords && window.gwmjRecords.rankingBoardFromSummaries
+      ? window.gwmjRecords.rankingBoardFromSummaries(localRecords, canon)
+      : window.gwmjRecords && window.gwmjRecords.rankingFromSummaries
+        ? window.gwmjRecords.rankingFromSummaries(localRecords, canon)
+        : { empty: true, rows: [], metric: "shared-session-money", tieBreak: "id-asc" };
     return syncAvailable().then(function (available) {
       if (!available) return { ok: true, ranking: localView };
       return fetchJson("/api/players", {

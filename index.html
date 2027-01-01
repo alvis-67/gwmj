@@ -104,6 +104,9 @@
 .home-rank-row strong{display:flex;justify-content:space-between;gap:8px}
 .home-rank-row span{color:var(--muted);font-size:.82rem;font-weight:700}
 .home-rank-row.is-self{box-shadow:inset 0 0 0 2px var(--felt)}
+.home-rank-filters{display:grid;gap:8px;margin:8px 0 0}
+.home-rank-years{display:flex;flex-wrap:wrap;gap:8px}
+.home-rank-years .segment-btn{flex:1 1 72px;min-width:72px;min-height:44px}
 .home-settings-form{display:grid;gap:8px;margin-top:8px}
 .home-settings-form input{background:#fff;border:1px solid #ddd3c3;border-radius:12px;width:100%;min-height:44px;padding:0 12px;font-size:1rem}
 .seat-grid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;display:grid}
@@ -1120,11 +1123,72 @@ function GwmjHomeSettingsSheet({ playerId, onClose, onSaved }) {
   });
 }
 
+function gwmjRankingDefaultYear() {
+  return window.gwmjRecords && window.gwmjRecords.rankingDefaultYear
+    ? window.gwmjRecords.rankingDefaultYear()
+    : "2027";
+}
+
+function gwmjRankingDefaultRuleId() {
+  return window.gwmjRecords && window.gwmjRecords.rankingDefaultRuleId
+    ? window.gwmjRecords.rankingDefaultRuleId()
+    : "guangdong";
+}
+
+function gwmjRankingSlice(data, ruleId, year) {
+  var rule = ruleId === "mainland" ? "mainland" : "guangdong";
+  var wantedYear = year == null || year === "" ? gwmjRankingDefaultYear() : String(year);
+  if (data && data.byRule && data.byRule[rule] && data.byRule[rule].years) {
+    return data.byRule[rule].years[wantedYear] || { empty: true, rows: [] };
+  }
+  return data || { empty: true, rows: [] };
+}
+
+function gwmjRankingBoardHasRows(data) {
+  if (!data) return false;
+  if (!data.byRule) return Array.isArray(data.rows) && data.rows.length > 0;
+  var rules = ["guangdong", "mainland"];
+  for (var r = 0; r < rules.length; r += 1) {
+    var years = data.byRule[rules[r]] && data.byRule[rules[r]].years ? data.byRule[rules[r]].years : {};
+    var keys = Object.keys(years);
+    for (var i = 0; i < keys.length; i += 1) {
+      var slice = years[keys[i]];
+      if (slice && Array.isArray(slice.rows) && slice.rows.length) return true;
+    }
+  }
+  return false;
+}
+
+function gwmjRankingYears(data) {
+  var years = [];
+  var seen = {};
+  var source = data && Array.isArray(data.years) ? data.years : [];
+  var fallback = gwmjRankingDefaultYear();
+  for (var i = 0; i < source.length; i += 1) {
+    var year = String(source[i] || "");
+    if (!year || seen[year]) continue;
+    seen[year] = true;
+    years.push(year);
+  }
+  if (!seen[fallback]) years.push(fallback);
+  years.sort(function (a, b) { return a < b ? 1 : a > b ? -1 : 0; });
+  return years;
+}
+
+function gwmjRankingHasUnlabeled(data, year) {
+  if (!data || !Array.isArray(data.unlabeledYears)) return false;
+  return data.unlabeledYears.indexOf(String(year)) !== -1;
+}
+
 function GwmjHomeRankingSheet({ playerId, onClose }) {
   var loaded = l.useState(null), data = loaded[0], setData = loaded[1];
   var errState = l.useState(""), err = errState[0], setErr = errState[1];
+  var ruleState = l.useState(gwmjRankingDefaultRuleId()), ruleId = ruleState[0], setRuleId = ruleState[1];
+  var yearState = l.useState(gwmjRankingDefaultYear()), year = yearState[0], setYear = yearState[1];
   l.useEffect(function () {
     var alive = true;
+    setRuleId(gwmjRankingDefaultRuleId());
+    setYear(gwmjRankingDefaultYear());
     Promise.resolve(window.gwmjPlayerIds.loadRanking(playerId)).then(function (result) {
       if (!alive) return;
       if (!result || !result.ok) {
@@ -1140,17 +1204,71 @@ function GwmjHomeRankingSheet({ playerId, onClose }) {
     });
     return function () { alive = false; };
   }, [playerId]);
-  var rows = data && Array.isArray(data.rows) ? data.rows : [];
+  var slice = gwmjRankingSlice(data, ruleId, year);
+  var rows = slice && Array.isArray(slice.rows) ? slice.rows : [];
+  var years = gwmjRankingYears(data);
+  var ruleLabel = ruleId === "mainland" ? "大陸牌" : "廣東牌";
+  var boardHasRows = gwmjRankingBoardHasRows(data);
   return w.jsxs(Ce, {
     title: "排名榜",
     onClose: onClose,
     children: [
-      w.jsx("p", { className: "hint", children: "只計曾經同你一齊、並且已經儲存嘅完場。排名按呢啲場嘅累積銀碼，高嘅排先。銀碼相同就按 ID 字母順序。" }),
+      w.jsx("p", { className: "hint", children: "廣東牌同大陸牌分開計，再按年份分開。只計曾經同你一齊、並且已經儲存嘅完場。排名按呢啲場嘅累積銀碼，高嘅排先。銀碼相同就按 ID 字母順序。" }),
+      w.jsxs("div", {
+        className: "home-rank-filters",
+        children: [
+          w.jsxs("div", {
+            className: "segment",
+            role: "radiogroup",
+            "aria-label": "排名榜玩法",
+            children: [
+              w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": ruleId !== "mainland",
+                className: ruleId !== "mainland" ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setRuleId("guangdong"); },
+                children: "廣東牌"
+              }),
+              w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": ruleId === "mainland",
+                className: ruleId === "mainland" ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setRuleId("mainland"); },
+                children: "大陸牌"
+              })
+            ]
+          }),
+          w.jsx("div", {
+            className: "home-rank-years",
+            role: "radiogroup",
+            "aria-label": "排名榜年份",
+            children: years.map(function (item) {
+              return w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": year === item,
+                className: year === item ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setYear(item); },
+                children: item + "年"
+              }, item);
+            })
+          })
+        ]
+      }),
+      ruleId !== "mainland" && gwmjRankingHasUnlabeled(data, year)
+        ? w.jsx("p", { className: "hint", children: "舊紀錄冇玩法欄，當廣東牌。" })
+        : null,
       !data ? w.jsx("p", { className: "hint", children: "載入緊排名榜…" }) : null,
       err ? w.jsx("p", { className: "form-error", role: "alert", children: err }) : null,
-      data && (data.empty || rows.length === 0) ? w.jsx("p", { className: "empty-history", children: "未有同你打過牌嘅完場紀錄。" }) : null,
+      data && !boardHasRows ? w.jsx("p", { className: "empty-history", children: "未有同你打過牌嘅完場紀錄。" }) : null,
+      data && boardHasRows && (slice.empty || rows.length === 0)
+        ? w.jsx("p", { className: "empty-history", children: year + "年未有同你打過嘅" + ruleLabel + "完場紀錄。" })
+        : null,
       rows.length ? w.jsx("ol", {
         className: "home-rank-list",
+        "aria-label": "排名榜 " + ruleLabel + " " + year,
         children: rows.map(function (row) {
           var money = Number(row.money) || 0;
           return w.jsxs("li", {
