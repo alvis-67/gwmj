@@ -121,6 +121,12 @@
     return readTokens()[id] || null;
   }
 
+  function canEditOwnProfile(id) {
+    var canon = canonicalPlayerId(id);
+    if (!canon) return false;
+    return Boolean(localToken(canon));
+  }
+
   function forgetToken(id) {
     var canon = canonicalPlayerId(id);
     if (!canon) return;
@@ -437,6 +443,8 @@
   function updateProfile(id, profile) {
     var canon = canonicalPlayerId(id);
     if (!canon) return Promise.resolve(null);
+    if (!canEditOwnProfile(canon)) return Promise.resolve(null);
+    var previous = localProfile(canon);
     saveLocalProfile(canon, profile || {}, null);
     return syncAvailable().then(function (available) {
       if (!available) return localProfile(canon);
@@ -452,7 +460,12 @@
           payme: profile && Object.prototype.hasOwnProperty.call(profile, "payme") ? profile.payme : undefined,
         }),
       }).then(function (response) {
-        return response.res.ok ? response.body : localProfile(canon);
+        if (response.res.ok) {
+          saveLocalProfile(canon, response.body || profile || {}, null);
+          return localProfile(canon);
+        }
+        if (previous) saveLocalProfile(canon, previous, null);
+        return null;
       });
     }).catch(function () {
       return localProfile(canon);
@@ -462,6 +475,9 @@
   function saveHomeProfile(id, profile) {
     var canon = canonicalPlayerId(id);
     if (!canon) return Promise.resolve({ ok: false, error: "未登入 ID。" });
+    if (!canEditOwnProfile(canon) || homeId() !== canon) {
+      return Promise.resolve({ ok: false, error: "只有登入呢個 ID 先可以改名同頭像。" });
+    }
     var nickname = profile && typeof profile.nickname === "string" ? profile.nickname.trim().replace(/\s+/g, " ") : "";
     if (!nickname) return Promise.resolve({ ok: false, error: "請填名。" });
     nickname = Array.from(nickname).slice(0, 12).join("");
@@ -568,5 +584,6 @@
     localToken: localToken,
     forgetToken: forgetToken,
     localProfile: localProfile,
+    canEditOwnProfile: canEditOwnProfile,
   };
 })();
