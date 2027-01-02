@@ -150,10 +150,12 @@ test("mainland record sheet, hand list, and lifetime records show 包槓", { tim
     await clickButton(page, "個人紀錄");
     await page.waitForFunction(() => document.body.innerText.includes("累積 · ALVIS"));
     const mainlandText = await page.evaluate(() => document.querySelector('[aria-label="累積紀錄 ALVIS 大陸牌"]')?.innerText || "");
+    assert.equal(mainlandText.includes("開槓收"), true);
     assert.equal(mainlandText.includes("包槓 1"), true);
     assert.equal(mainlandText.includes("明槓"), false);
     assert.equal(mainlandText.includes("暗槓 0"), true);
     assert.equal(mainlandText.includes("補槓 0"), true);
+    assert.equal(mainlandText.includes("輸槓支出"), true);
   } finally {
     await browser.close();
     await server.close();

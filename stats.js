@@ -421,6 +421,15 @@
     return null;
   }
 
+  function kongDiscarderId(hand) {
+    var direct = canonicalPlayerId(hand && hand.discarderPlayerId);
+    if (direct) return direct;
+    if (hand && Number.isInteger(hand.discarderId) && Array.isArray(hand.seatPlayerIds)) {
+      return canonicalPlayerId(hand.seatPlayerIds[hand.discarderId]);
+    }
+    return null;
+  }
+
   function playerOnHand(summary, hand, id) {
     if (hand && Array.isArray(hand.seatPlayerIds)) {
       for (var s = 0; s < hand.seatPlayerIds.length; s += 1) {
@@ -543,6 +552,9 @@
       id: id,
       wins: 0,
       winFans: [],
+      selfDrawWins: 0,
+      discardWins: 0,
+      baoSelfDrawWins: 0,
       losses: 0,
       discardLosses: 0,
       baoSelfDrawLosses: 0,
@@ -552,6 +564,9 @@
       exposedKongs: 0,
       concealedKongs: 0,
       addedKongs: 0,
+      paidExposedKongs: 0,
+      paidConcealedKongs: 0,
+      paidAddedKongs: 0,
     };
     if (!id) return empty;
     var ordered = (summaries || []).slice().sort(function (a, b) {
@@ -561,6 +576,9 @@
       id: id,
       wins: 0,
       winFans: [],
+      selfDrawWins: 0,
+      discardWins: 0,
+      baoSelfDrawWins: 0,
       losses: 0,
       discardLosses: 0,
       baoSelfDrawLosses: 0,
@@ -570,6 +588,9 @@
       exposedKongs: 0,
       concealedKongs: 0,
       addedKongs: 0,
+      paidExposedKongs: 0,
+      paidConcealedKongs: 0,
+      paidAddedKongs: 0,
     };
     for (var i = 0; i < ordered.length; i += 1) {
       var summary = ordered[i];
@@ -585,6 +606,14 @@
             if (hand.kongBy === "exposed") result.exposedKongs += 1;
             else if (hand.kongBy === "concealed") result.concealedKongs += 1;
             else if (hand.kongBy === "added") result.addedKongs += 1;
+          } else if (playerOnHand(summary, hand, id)) {
+            if (hand.kongBy === "exposed") {
+              if (kongDiscarderId(hand) === id) result.paidExposedKongs += 1;
+            } else if (hand.kongBy === "concealed") {
+              result.paidConcealedKongs += 1;
+            } else if (hand.kongBy === "added") {
+              result.paidAddedKongs += 1;
+            }
           }
           continue;
         }
@@ -592,6 +621,9 @@
         if (!playerOnHand(summary, hand, id)) continue;
         if (winnerPlayerIdsOf(hand).indexOf(id) !== -1) {
           result.wins += 1;
+          if (hand.winBy === "self-draw") result.selfDrawWins += 1;
+          else if (hand.winBy === "discard") result.discardWins += 1;
+          else if (hand.winBy === "bao-self-draw") result.baoSelfDrawWins += 1;
           if (!mainland) {
             var fan = handCountedFan(hand, summary);
             if (fan != null) result.winFans.push(fan);
