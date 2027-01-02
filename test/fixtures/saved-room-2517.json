@@ -1,0 +1,1574 @@
+{
+  "id": "session-2517-bb1e60a0-a1e0-4761-a433-94118759b1eb",
+  "cap": null,
+  "hands": [
+    {
+      "id": "bb1e60a0-a1e0-4761-a433-94118759b1eb",
+      "kind": "win",
+      "index": 0,
+      "winBy": "discard",
+      "winner": "我要食胡呀！",
+      "winnerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "REXHO1985",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "7081e381-6015-4f20-8a5c-8d6487d3c031",
+      "kind": "kong",
+      "index": 1,
+      "kongBy": "concealed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "061eb2b9-f2d1-4b2c-ae25-2bcfa8d52bf8",
+      "kind": "kong",
+      "index": 2,
+      "kongBy": "added",
+      "player": "我要食胡呀！",
+      "playerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "REXHO1985"
+    },
+    {
+      "id": "48180dc8-459f-44bc-8736-44fc72347058",
+      "kind": "win",
+      "index": 3,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "d613755a-fc6c-4a93-b3bd-291618a922dc",
+      "kind": "win",
+      "index": 4,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "55f12a48-f037-4787-bc1d-ded375631fb4",
+      "kind": "kong",
+      "index": 5,
+      "kongBy": "added",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY"
+    },
+    {
+      "id": "5601e92b-8df6-4a11-8a92-0b65f6e276c8",
+      "kind": "win",
+      "index": 6,
+      "winBy": "self-draw",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "e71f8541-3297-4703-86d5-cb0c42701987",
+      "kind": "kong",
+      "index": 7,
+      "kongBy": "added",
+      "player": "我要食胡呀！",
+      "playerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "REXHO1985"
+    },
+    {
+      "id": "39dd3170-dac7-44a3-9b14-9437301ad1ed",
+      "kind": "win",
+      "index": 8,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "我要食胡呀！",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "REXHO1985"
+    },
+    {
+      "id": "be0e93eb-5635-40dd-80dc-220da4a79cd3",
+      "kind": "win",
+      "index": 9,
+      "winBy": "self-draw",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "6a5727a9-dc87-48c0-a088-e2e72ae8c7dc",
+      "kind": "kong",
+      "index": 10,
+      "kongBy": "exposed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "abd7c058-0013-4b29-a24d-507d48e21f37",
+      "kind": "kong",
+      "index": 11,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "cab5b080-793e-484b-8dd4-77506283070b",
+      "kind": "win",
+      "index": 12,
+      "winBy": "self-draw",
+      "winner": "我要食胡呀！",
+      "winnerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "REXHO1985"
+    },
+    {
+      "id": "9e572a30-2d84-4e28-8453-8220e5de49a3",
+      "kind": "kong",
+      "index": 13,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "我要食胡呀！",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "REXHO1985"
+    },
+    {
+      "id": "e2f47fd4-243a-484e-8566-341a4c11cf0f",
+      "kind": "win",
+      "index": 14,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "REXHO1985",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "9b42428b-8523-446a-89dc-503f51a35100",
+      "kind": "win",
+      "index": 15,
+      "winBy": "self-draw",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "4ab783b8-c75d-4f30-88cc-da60cd66b627",
+      "kind": "win",
+      "index": 16,
+      "winBy": "self-draw",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY"
+    },
+    {
+      "id": "8337aee8-205b-41cf-a259-89263295d9e9",
+      "kind": "kong",
+      "index": 17,
+      "kongBy": "exposed",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "8a65c459-0e77-49cc-b260-2e63d331bbbb",
+      "kind": "win",
+      "index": 18,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "0e58e590-c461-4396-af64-9169cdc4513b",
+      "kind": "win",
+      "index": 19,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "b811dafe-5e32-450d-809e-0beac9b53cc2",
+      "kind": "kong",
+      "index": 20,
+      "kongBy": "concealed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "50de9a18-d2c9-4a1c-951f-482f8011a135",
+      "kind": "kong",
+      "index": 21,
+      "kongBy": "exposed",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "935f8754-7697-411c-bbcc-802966375671",
+      "kind": "win",
+      "index": 22,
+      "winBy": "self-draw",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY"
+    },
+    {
+      "id": "a042451d-fd2d-4ed3-83e9-9f63d7ad7628",
+      "kind": "kong",
+      "index": 23,
+      "kongBy": "exposed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "c37985d3-e69b-40d2-a811-789e2644c0d9",
+      "kind": "win",
+      "index": 24,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "a081939a-a52c-42f7-be3f-02fc68cd497b",
+      "kind": "win",
+      "index": 25,
+      "winBy": "self-draw",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "20ecc324-801f-453d-8a8e-e14188bf2f5e",
+      "kind": "win",
+      "index": 26,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "948ea369-7f1f-417f-a483-04e4c37cb4b0",
+      "kind": "kong",
+      "index": 27,
+      "kongBy": "exposed",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "f084e17f-903c-4547-be16-2c7f053f176b",
+      "kind": "win",
+      "index": 28,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "a56796fc-4cf0-4aef-83dc-1454bf3fe435",
+      "kind": "win",
+      "index": 29,
+      "winBy": "self-draw",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY"
+    },
+    {
+      "id": "8b6b3028-ceb9-4be5-a7bb-588761184fb3",
+      "kind": "kong",
+      "index": 30,
+      "kongBy": "exposed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "21a6a2c8-3c1a-411c-8b93-4c6b5ac09103",
+      "kind": "win",
+      "index": 31,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "62091a0b-3f47-456c-8e35-1763a77411a5",
+      "kind": "kong",
+      "index": 32,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "c786b7d6-3f9b-4f54-a86a-8c107f1d23d0",
+      "kind": "kong",
+      "index": 33,
+      "kongBy": "added",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "2ac1bb6a-38cd-4aa2-b878-9aead16476d7",
+      "kind": "win",
+      "index": 34,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "359a57a5-827f-4832-b1e0-7e1b04366a26",
+      "kind": "win",
+      "index": 35,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "bb350468-744c-4607-acff-09879f73b53a",
+      "kind": "kong",
+      "index": 36,
+      "kongBy": "exposed",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "a1661960-3758-4161-ab50-3528689979f4",
+      "kind": "win",
+      "index": 37,
+      "winBy": "discard",
+      "winner": "麻雀女俠、吸錢大嫂",
+      "winners": [
+        "麻雀女俠",
+        "吸錢大嫂"
+      ],
+      "winnerId": 2,
+      "discarder": "大贏家",
+      "winnerIds": [
+        2,
+        1
+      ],
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "winnerPlayerIds": [
+        "CHRISTY",
+        "SHIRLEY"
+      ],
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "1dcc43da-7074-4ab2-8e36-6372dd4780bc",
+      "kind": "win",
+      "index": 38,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "899d7c5e-524e-4278-b13c-e44b2d20aee2",
+      "kind": "win",
+      "index": 39,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "1cdb3b72-7bb2-4efe-9b2d-adbe67886897",
+      "kind": "win",
+      "index": 40,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "db3fb571-9be8-48ea-9c7e-9ce7eeb223b6",
+      "kind": "win",
+      "index": 41,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "ff515475-5d5b-4eff-98de-c957648d9888",
+      "kind": "kong",
+      "index": 42,
+      "kongBy": "added",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY"
+    },
+    {
+      "id": "d36fa784-7ecb-4271-8544-013e97ad5513",
+      "kind": "win",
+      "index": 43,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "45724ae3-8f40-4521-8b30-be6e1f0c1b96",
+      "kind": "win",
+      "index": 44,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "ca7770a3-1d80-4d5f-9f21-ed43ff830d4c",
+      "kind": "win",
+      "index": 45,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "6adcb27c-5c97-454e-a833-47438f284275",
+      "kind": "win",
+      "index": 46,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "a3664adf-93c5-40ac-9de3-59f66ed5bc3d",
+      "kind": "win",
+      "index": 47,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "18d12947-0995-48d3-b20c-fb0c07c1cc32",
+      "kind": "kong",
+      "index": 48,
+      "kongBy": "added",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "66b090ae-81db-48dc-983b-67e10521c707",
+      "kind": "win",
+      "index": 49,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "86dd6e6b-b93a-4eb2-8bb9-cc39791a1dea",
+      "kind": "win",
+      "index": 50,
+      "winBy": "discard",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "96fdf95f-3437-444b-a060-e3d511536bb7",
+      "kind": "win",
+      "index": 51,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "6ebc6ef7-846a-47b9-8255-44426c3b8ddc",
+      "kind": "kong",
+      "index": 52,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "345f1033-8723-4ce5-a6dc-7e8b2995f8c0",
+      "kind": "win",
+      "index": 53,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "62e20453-63ca-4574-b2f4-d40fb64584db",
+      "kind": "kong",
+      "index": 54,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "e8cee0b1-8d91-41ac-8d65-17daa0161ff7",
+      "kind": "win",
+      "index": 55,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "c4dd87e0-41c3-4810-b677-2839d9cf78fb",
+      "kind": "kong",
+      "index": 56,
+      "kongBy": "exposed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "043e1303-1732-4b99-882e-82283e9d3485",
+      "kind": "kong",
+      "index": 57,
+      "kongBy": "added",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY"
+    },
+    {
+      "id": "6e1a527b-e05e-40fd-901f-05ce85ea99ba",
+      "kind": "win",
+      "index": 58,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "50a1c44c-0e54-4ccf-b073-37fae2fa3cb1",
+      "kind": "kong",
+      "index": 59,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "7a13240d-c28f-4ef6-afc7-4bfdfe51820c",
+      "kind": "win",
+      "index": 60,
+      "winBy": "self-draw",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY"
+    },
+    {
+      "id": "1254a2a6-aaec-4305-a0e4-a3b0445c85a7",
+      "kind": "win",
+      "index": 61,
+      "winBy": "self-draw",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY"
+    },
+    {
+      "id": "091b0b7a-4c3a-4d64-8596-9725d2085e52",
+      "kind": "win",
+      "index": 62,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "1edbd297-1a19-4c1c-be6b-662fe5b5b061",
+      "kind": "win",
+      "index": 63,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "304cc6a8-28d4-4bcc-8006-905409d27b71",
+      "kind": "kong",
+      "index": 64,
+      "kongBy": "exposed",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "1a46a83f-f0df-4de9-82de-177eccb54324",
+      "kind": "kong",
+      "index": 65,
+      "kongBy": "exposed",
+      "player": "大贏家",
+      "playerId": 3,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "DEREK",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "70eb39cd-ea34-4d66-8375-fbb46d66a187",
+      "kind": "kong",
+      "index": 66,
+      "kongBy": "exposed",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "c03680de-8ef4-42c4-8335-5d80a2e56419",
+      "kind": "win",
+      "index": 67,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "71945e29-a39c-4531-8437-e6a22409f60f",
+      "kind": "win",
+      "index": 68,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "5be36fe4-64e4-404a-9d77-d78df55eb36c",
+      "kind": "kong",
+      "index": 69,
+      "kongBy": "exposed",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "3db5cf76-bfad-4be1-8911-a8d4d8deef83",
+      "kind": "win",
+      "index": 70,
+      "winBy": "discard",
+      "winner": "麻雀女俠",
+      "winnerId": 2,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "CHRISTY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "d4d2e7ed-c3f5-41c0-a393-8fc20b5f28e3",
+      "kind": "kong",
+      "index": 71,
+      "kongBy": "concealed",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY"
+    },
+    {
+      "id": "88c3a169-9876-4c8b-a689-60e2cf0e79ce",
+      "kind": "win",
+      "index": 72,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "b01f597d-a505-439b-9c35-d7e58a3c780c",
+      "kind": "win",
+      "index": 73,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "383fe110-efe9-483e-a758-1cb483383afe",
+      "kind": "kong",
+      "index": 74,
+      "kongBy": "concealed",
+      "player": "吸錢大嫂",
+      "playerId": 1,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "376301a2-60ae-4337-846e-fd736d9bce46",
+      "kind": "win",
+      "index": 75,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "30 cm長淨係贏錢的主",
+      "discarderId": 0,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "ALVISY"
+    },
+    {
+      "id": "86bebcf7-f449-4fe8-a415-97865685bf2f",
+      "kind": "win",
+      "index": 76,
+      "winBy": "discard",
+      "winner": "吸錢大嫂",
+      "winnerId": 1,
+      "discarder": "大贏家",
+      "discarderId": 3,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "SHIRLEY",
+      "discarderPlayerId": "DEREK"
+    },
+    {
+      "id": "3c1b01e0-1891-4c11-8e6f-a489e083a8df",
+      "kind": "win",
+      "index": 77,
+      "winBy": "discard",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarder": "麻雀女俠",
+      "discarderId": 2,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK",
+      "discarderPlayerId": "CHRISTY"
+    },
+    {
+      "id": "24baa6c6-524a-48e1-b543-dc0392bbd79b",
+      "kind": "kong",
+      "index": 78,
+      "kongBy": "exposed",
+      "player": "麻雀女俠",
+      "playerId": 2,
+      "discarder": "吸錢大嫂",
+      "discarderId": 1,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "CHRISTY",
+      "discarderPlayerId": "SHIRLEY"
+    },
+    {
+      "id": "63b3328e-fcb6-4a6e-8fb5-0b4f973eefb6",
+      "kind": "win",
+      "index": 79,
+      "winBy": "self-draw",
+      "winner": "30 cm長淨係贏錢的主",
+      "winnerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "ALVISY"
+    },
+    {
+      "id": "f8758fa0-b28d-4f11-987f-dc8555166481",
+      "kind": "kong",
+      "index": 80,
+      "kongBy": "added",
+      "player": "30 cm長淨係贏錢的主",
+      "playerId": 0,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "playerPlayerId": "ALVISY"
+    },
+    {
+      "id": "3111aa26-aed6-413e-a6a3-fa4886e4ff07",
+      "kind": "win",
+      "index": 81,
+      "winBy": "self-draw",
+      "winner": "大贏家",
+      "winnerId": 3,
+      "discarderId": null,
+      "scoreVersion": 3,
+      "seatPlayerIds": [
+        "ALVISY",
+        "SHIRLEY",
+        "CHRISTY",
+        "DEREK"
+      ],
+      "winnerPlayerId": "DEREK"
+    }
+  ],
+  "ruleId": "mainland",
+  "players": [
+    {
+      "id": "ALVISY",
+      "fan8": 0,
+      "wins": 11,
+      "fan10": 0,
+      "money": -420,
+      "nickname": "30 cm長淨係贏錢的主"
+    },
+    {
+      "id": "CHRISTY",
+      "fan8": 0,
+      "wins": 12,
+      "fan10": 0,
+      "money": 280,
+      "nickname": "麻雀女俠"
+    },
+    {
+      "id": "DEREK",
+      "fan8": 0,
+      "wins": 11,
+      "fan10": 0,
+      "money": -460,
+      "nickname": "大贏家"
+    },
+    {
+      "id": "REXHO1985",
+      "fan8": 0,
+      "wins": 2,
+      "fan10": 0,
+      "money": 40,
+      "nickname": "我要食胡呀！"
+    },
+    {
+      "id": "SHIRLEY",
+      "fan8": 0,
+      "wins": 16,
+      "fan10": 0,
+      "money": 560,
+      "nickname": "吸錢大嫂"
+    }
+  ],
+  "roomCode": "2517",
+  "finishedAt": "2026-12-31T07:32:35.155Z",
+  "sessionKey": "bb1e60a0-a1e0-4761-a433-94118759b1eb,7081e381-6015-4f20-8a5c-8d6487d3c031,061eb2b9-f2d1-4b2c-ae25-2bcfa8d52bf8,48180dc8-459f-44bc-8736-44fc72347058,d613755a-fc6c-4a93-b3bd-291618a922dc,55f12a48-f037-4787-bc1d-ded375631fb4,5601e92b-8df6-4a11-8a92-0b65f6e276c8,e71f8541-3297-4703-86d5-cb0c42701987,39dd3170-dac7-44a3-9b14-9437301ad1ed,be0e93eb-5635-40dd-80dc-220da4a79cd3,6a5727a9-dc87-48c0-a088-e2e72ae8c7dc,abd7c058-0013-4b29-a24d-507d48e21f37,cab5b080-793e-484b-8dd4-77506283070b,9e572a30-2d84-4e28-8453-8220e5de49a3,e2f47fd4-243a-484e-8566-341a4c11cf0f,9b42428b-8523-446a-89dc-503f51a35100,4ab783b8-c75d-4f30-88cc-da60cd66b627,8337aee8-205b-41cf-a259-89263295d9e9,8a65c459-0e77-49cc-b260-2e63d331bbbb,0e58e590-c461-4396-af64-9169cdc4513b,b811dafe-5e32-450d-809e-0beac9b53cc2,50de9a18-d2c9-4a1c-951f-482f8011a135,935f8754-7697-411c-bbcc-802966375671,a042451d-fd2d-4ed3-83e9-9f63d7ad7628,c37985d3-e69b-40d2-a811-789e2644c0d9,a081939a-a52c-42f7-be3f-02fc68cd497b,20ecc324-801f-453d-8a8e-e14188bf2f5e,948ea369-7f1f-417f-a483-04e4c37cb4b0,f084e17f-903c-4547-be16-2c7f053f176b,a56796fc-4cf0-4aef-83dc-1454bf3fe435,8b6b3028-ceb9-4be5-a7bb-588761184fb3,21a6a2c8-3c1a-411c-8b93-4c6b5ac09103,62091a0b-3f47-456c-8e35-1763a77411a5,c786b7d6-3f9b-4f54-a86a-8c107f1d23d0,2ac1bb6a-38cd-4aa2-b878-9aead16476d7,359a57a5-827f-4832-b1e0-7e1b04366a26,bb350468-744c-4607-acff-09879f73b53a,a1661960-3758-4161-ab50-3528689979f4,1dcc43da-7074-4ab2-8e36-6372dd4780bc,899d7c5e-524e-4278-b13c-e44b2d20aee2,1cdb3b72-7bb2-4efe-9b2d-adbe67886897,db3fb571-9be8-48ea-9c7e-9ce7eeb223b6,ff515475-5d5b-4eff-98de-c957648d9888,d36fa784-7ecb-4271-8544-013e97ad5513,45724ae3-8f40-4521-8b30-be6e1f0c1b96,ca7770a3-1d80-4d5f-9f21-ed43ff830d4c,6adcb27c-5c97-454e-a833-47438f284275,a3664adf-93c5-40ac-9de3-59f66ed5bc3d,18d12947-0995-48d3-b20c-fb0c07c1cc32,66b090ae-81db-48dc-983b-67e10521c707,86dd6e6b-b93a-4eb2-8bb9-cc39791a1dea,96fdf95f-3437-444b-a060-e3d511536bb7,6ebc6ef7-846a-47b9-8255-44426c3b8ddc,345f1033-8723-4ce5-a6dc-7e8b2995f8c0,62e20453-63ca-4574-b2f4-d40fb64584db,e8cee0b1-8d91-41ac-8d65-17daa0161ff7,c4dd87e0-41c3-4810-b677-2839d9cf78fb,043e1303-1732-4b99-882e-82283e9d3485,6e1a527b-e05e-40fd-901f-05ce85ea99ba,50a1c44c-0e54-4ccf-b073-37fae2fa3cb1,7a13240d-c28f-4ef6-afc7-4bfdfe51820c,1254a2a6-aaec-4305-a0e4-a3b0445c85a7,091b0b7a-4c3a-4d64-8596-9725d2085e52,1edbd297-1a19-4c1c-be6b-662fe5b5b061,304cc6a8-28d4-4bcc-8006-905409d27b71,1a46a83f-f0df-4de9-82de-177eccb54324,70eb39cd-ea34-4d66-8375-fbb46d66a187,c03680de-8ef4-42c4-8335-5d80a2e56419,71945e29-a39c-4531-8437-e6a22409f60f,5be36fe4-64e4-404a-9d77-d78df55eb36c,3db5cf76-bfad-4be1-8911-a8d4d8deef83,d4d2e7ed-c3f5-41c0-a393-8fc20b5f28e3,88c3a169-9876-4c8b-a689-60e2cf0e79ce,b01f597d-a505-439b-9c35-d7e58a3c780c,383fe110-efe9-483e-a758-1cb483383afe,376301a2-60ae-4337-846e-fd736d9bce46,86bebcf7-f449-4fe8-a415-97865685bf2f,3c1b01e0-1891-4c11-8e6f-a489e083a8df,24baa6c6-524a-48e1-b543-dc0392bbd79b,63b3328e-fcb6-4a6e-8fb5-0b4f973eefb6,f8758fa0-b28d-4f11-987f-dc8555166481,3111aa26-aed6-413e-a6a3-fa4886e4ff07"
+}

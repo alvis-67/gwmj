@@ -323,11 +323,28 @@ test("client record helpers match the server split and hand lines", () => {
   assert.equal(serverLife.exposedKongs, 1);
   assert.equal(serverLife.concealedKongs, 1);
   assert.equal(serverLife.addedKongs, 1);
+  assert.equal(serverLife.paidExposedKongs, 0);
+  assert.equal(serverLife.paidConcealedKongs, 0);
+  assert.equal(serverLife.paidAddedKongs, 0);
   assert.equal(clientLife.exposedKongs, serverLife.exposedKongs);
   assert.equal(clientLife.concealedKongs, serverLife.concealedKongs);
   assert.equal(clientLife.addedKongs, serverLife.addedKongs);
+  assert.equal(clientLife.paidExposedKongs, serverLife.paidExposedKongs);
+  assert.equal(clientLife.paidConcealedKongs, serverLife.paidConcealedKongs);
+  assert.equal(clientLife.paidAddedKongs, serverLife.paidAddedKongs);
+  assert.equal(clientLife.selfDrawWins, serverLife.selfDrawWins);
+  assert.equal(clientLife.discardWins, serverLife.discardWins);
+  assert.equal(clientLife.baoSelfDrawWins, serverLife.baoSelfDrawWins);
   assert.equal(serverLife.baoSelfDrawLosses, 0);
   assert.equal(clientLife.baoSelfDrawLosses, serverLife.baoSelfDrawLosses);
+  const mingLife = recordsByRule([mainland], "MING").mainland.lifetime;
+  const clientMing = client.recordsByRule([mainland], "MING").mainland.lifetime;
+  assert.equal(mingLife.paidExposedKongs, 1);
+  assert.equal(mingLife.paidConcealedKongs, 1);
+  assert.equal(mingLife.paidAddedKongs, 1);
+  assert.equal(clientMing.paidExposedKongs, mingLife.paidExposedKongs);
+  assert.equal(clientMing.paidConcealedKongs, mingLife.paidConcealedKongs);
+  assert.equal(clientMing.paidAddedKongs, mingLife.paidAddedKongs);
 });
 
 test("client lifetime stats list 包自摸 separately from ordinary discard losses", () => {

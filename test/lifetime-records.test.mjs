@@ -1,9 +1,17 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { canonicalGame } from "../lib/game-state.mjs";
 import { recordsView, saveGameSummary } from "../lib/records.mjs";
 import { finishedGameSummary, playerLifetimeStats } from "../lib/stats.mjs";
 import { openDatabase } from "./support.mjs";
+
+const fixtureDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
+const room8469 = JSON.parse(fs.readFileSync(path.join(fixtureDir, "room-8469.json"), "utf8"));
+const room9329 = JSON.parse(fs.readFileSync(path.join(fixtureDir, "room-9329.json"), "utf8"));
+const savedRoom2517 = JSON.parse(fs.readFileSync(path.join(fixtureDir, "saved-room-2517.json"), "utf8"));
 
 function game(overrides = {}) {
   return {
@@ -118,6 +126,9 @@ test("mainland lifetime stats keep wins, losses, and kong money without inventin
   });
   const alvis = playerLifetimeStats([summary], "ALVIS");
   assert.equal(alvis.wins, 1);
+  assert.equal(alvis.selfDrawWins, 1);
+  assert.equal(alvis.discardWins, 0);
+  assert.equal(alvis.baoSelfDrawWins, 0);
   assert.deepEqual(alvis.winFans, []);
   assert.equal(alvis.showFan, false);
   assert.equal(alvis.losses, 1);
@@ -129,10 +140,19 @@ test("mainland lifetime stats keep wins, losses, and kong money without inventin
   assert.equal(alvis.exposedKongs, 0);
   assert.equal(alvis.concealedKongs, 0);
   assert.equal(alvis.addedKongs, 0);
+  assert.equal(alvis.paidExposedKongs, 0);
+  assert.equal(alvis.paidConcealedKongs, 1);
+  assert.equal(alvis.paidAddedKongs, 0);
   const ming = playerLifetimeStats([summary], "MING");
+  assert.equal(ming.wins, 1);
+  assert.equal(ming.selfDrawWins, 0);
+  assert.equal(ming.discardWins, 1);
   assert.equal(ming.concealedKongs, 1);
   assert.equal(ming.exposedKongs, 0);
   assert.equal(ming.addedKongs, 0);
+  assert.equal(ming.paidExposedKongs, 0);
+  assert.equal(ming.paidConcealedKongs, 0);
+  assert.equal(ming.paidAddedKongs, 0);
 });
 
 test("mainland lifetime records count 包自摸 separately from ordinary 出銃", () => {
@@ -163,6 +183,9 @@ test("mainland lifetime records count 包自摸 separately from ordinary 出銃"
   assert.equal(alvis.money, -60);
   const sai = playerLifetimeStats([summary], "SAI");
   assert.equal(sai.wins, 1);
+  assert.equal(sai.selfDrawWins, 0);
+  assert.equal(sai.discardWins, 0);
+  assert.equal(sai.baoSelfDrawWins, 1);
   assert.equal(sai.baoSelfDrawLosses, 0);
   assert.equal(sai.money, 20);
   assert.equal(summary.hands[1].winBy, "bao-self-draw");
@@ -219,4 +242,39 @@ test("player records view includes lifetime totals for that ID", async () => {
   assert.equal(ming.byRule.mainland.lifetime.losses, 0);
   assert.equal(ming.byRule.mainland.lifetime.baoSelfDrawLosses, 0);
   await pool.end();
+});
+
+test("saved mainland sessions 8469, 2517, and 9329 split ALVISY wins and kong payments", () => {
+  const summaries = [
+    finishedGameSummary(canonicalGame(room8469), {
+      finishedAt: "2026-12-27T20:51:38.610Z",
+      roomCode: "8469",
+    }),
+    savedRoom2517,
+    finishedGameSummary(canonicalGame(room9329), {
+      finishedAt: "2027-01-01T23:46:59.791Z",
+      roomCode: "9329",
+    }),
+  ];
+  const before = JSON.stringify(savedRoom2517);
+  const alvisy = playerLifetimeStats(summaries, "ALVISY");
+  assert.equal(alvisy.wins, 50);
+  assert.equal(alvisy.selfDrawWins, 10);
+  assert.equal(alvisy.discardWins, 39);
+  assert.equal(alvisy.baoSelfDrawWins, 1);
+  assert.equal(alvisy.wins, alvisy.selfDrawWins + alvisy.discardWins + alvisy.baoSelfDrawWins);
+  assert.equal(alvisy.losses, 80);
+  assert.equal(alvisy.discardLosses, 51);
+  assert.equal(alvisy.selfDrawLosses, 29);
+  assert.equal(alvisy.baoSelfDrawLosses, 0);
+  assert.equal(alvisy.exposedKongs, 20);
+  assert.equal(alvisy.concealedKongs, 4);
+  assert.equal(alvisy.addedKongs, 17);
+  assert.equal(alvisy.paidExposedKongs, 15);
+  assert.equal(alvisy.paidConcealedKongs, 8);
+  assert.equal(alvisy.paidAddedKongs, 21);
+  assert.equal(alvisy.money, 460);
+  assert.equal(summaries[2].hands[59].winBy, "bao-self-draw");
+  assert.equal(summaries[2].hands[59].winnerPlayerId, "ALVISY");
+  assert.equal(JSON.stringify(savedRoom2517), before);
 });

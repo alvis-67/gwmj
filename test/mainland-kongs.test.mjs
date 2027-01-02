@@ -38,16 +38,25 @@ test("mainland lifetime counts 明槓, 暗槓, and 補槓 for the ID who made th
   assert.equal(alvis.exposedKongs, 1);
   assert.equal(alvis.concealedKongs, 1);
   assert.equal(alvis.addedKongs, 0);
+  assert.equal(alvis.paidExposedKongs, 0);
+  assert.equal(alvis.paidConcealedKongs, 0);
+  assert.equal(alvis.paidAddedKongs, 1);
 
   const ming = playerLifetimeStats([summary], "MING");
   assert.equal(ming.exposedKongs, 0);
   assert.equal(ming.concealedKongs, 0);
   assert.equal(ming.addedKongs, 1);
+  assert.equal(ming.paidExposedKongs, 1);
+  assert.equal(ming.paidConcealedKongs, 1);
+  assert.equal(ming.paidAddedKongs, 0);
 
   const sai = playerLifetimeStats([summary], "SAI");
   assert.equal(sai.exposedKongs, 0);
   assert.equal(sai.concealedKongs, 0);
   assert.equal(sai.addedKongs, 0);
+  assert.equal(sai.paidExposedKongs, 0);
+  assert.equal(sai.paidConcealedKongs, 1);
+  assert.equal(sai.paidAddedKongs, 1);
 });
 
 test("kongs stay with the ID who made them after a mid-game substitution", () => {
@@ -78,11 +87,22 @@ test("kongs stay with the ID who made them after a mid-game substitution", () =>
   assert.equal(ming.exposedKongs, 1);
   assert.equal(ming.addedKongs, 1);
   assert.equal(ming.concealedKongs, 0);
+  assert.equal(ming.paidExposedKongs, 0);
+  assert.equal(ming.paidAddedKongs, 0);
+  assert.equal(ming.paidConcealedKongs, 0);
 
   const rex = playerLifetimeStats([summary], "REX");
   assert.equal(rex.exposedKongs, 0);
   assert.equal(rex.addedKongs, 0);
   assert.equal(rex.concealedKongs, 1);
+  assert.equal(rex.paidExposedKongs, 0);
+  assert.equal(rex.paidAddedKongs, 0);
+  assert.equal(rex.paidConcealedKongs, 0);
+
+  const alvis = playerLifetimeStats([summary], "ALVIS");
+  assert.equal(alvis.paidExposedKongs, 1);
+  assert.equal(alvis.paidAddedKongs, 1);
+  assert.equal(alvis.paidConcealedKongs, 1);
 });
 
 test("already saved mainland summaries compute kong counts from stored hands", () => {
@@ -120,6 +140,13 @@ test("already saved mainland summaries compute kong counts from stored hands", (
   assert.equal(alvis.exposedKongs, 1);
   assert.equal(alvis.addedKongs, 1);
   assert.equal(alvis.concealedKongs, 0);
+  assert.equal(alvis.paidExposedKongs, 0);
+  assert.equal(alvis.paidAddedKongs, 0);
+  assert.equal(alvis.paidConcealedKongs, 0);
+  const ming = recordsByRule([stored], "MING").mainland.lifetime;
+  assert.equal(ming.paidExposedKongs, 1);
+  assert.equal(ming.paidAddedKongs, 1);
+  assert.equal(ming.paidConcealedKongs, 0);
   assert.equal(JSON.stringify(stored), before);
 });
 
