@@ -11,7 +11,9 @@ import {
   saveGameSummary,
   updatePlayerProfile,
 } from "../lib/records.mjs";
+import { canonicalGame } from "../lib/game-state.mjs";
 import {
+  finishedGameSummary,
   rankingBoardFromSummaries,
   rankingDefaultRuleId,
   rankingDefaultYear,
@@ -80,6 +82,9 @@ test("ranking uses shared saved sessions, skips nickname-only players, and break
   assert.equal(ranking.rows[0].money, 50);
   assert.equal(ranking.rows[1].money, 50);
   assert.equal(ranking.rows[2].money, -20);
+  assert.equal(ranking.rows[0].sessions, 2);
+  assert.equal(ranking.rows[1].sessions, 2);
+  assert.equal(ranking.rows[2].sessions, 1);
   assert.equal(ranking.rows.some((row) => row.id === "OTHER"), false);
   assert.equal(ranking.rows.some((row) => row.nickname === "西" && !row.id), false);
   assert.equal("payme" in ranking.rows[0], false);
@@ -204,6 +209,218 @@ test("ranking treats missing ruleId as Guangdong and skips sessions without a fi
   assert.equal(board.rows[0].money, 24);
 });
 
+test("ranking counts sessions, self-draws, and deal hands without mixing 包自摸", () => {
+  const ranking = rankingFromSummaries([
+    summary("gd-hands", [
+      { id: "ALVIS", nickname: "東仔", money: 20 },
+      { id: "MING", nickname: "南", money: -20 },
+    ], {
+      finishedAt: "2027-01-02T04:00:00.000Z",
+      ruleId: "guangdong",
+      hands: [
+        {
+          id: "h1",
+          kind: "win",
+          winBy: "self-draw",
+          winnerPlayerId: "ALVIS",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+        {
+          id: "h2",
+          kind: "win",
+          winBy: "bao-self-draw",
+          winnerPlayerId: "ALVIS",
+          discarderPlayerId: "MING",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+        {
+          id: "h3",
+          kind: "draw",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+        {
+          id: "h4",
+          kind: "win",
+          winBy: "discard",
+          winnerPlayerId: "MING",
+          discarderPlayerId: "SAI",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+      ],
+    }),
+  ], "ALVIS");
+  const alvis = ranking.rows.find((row) => row.id === "ALVIS");
+  const ming = ranking.rows.find((row) => row.id === "MING");
+  assert.equal(alvis.sessions, 1);
+  assert.equal(ming.sessions, 1);
+  assert.equal(alvis.selfDraws, 1);
+  assert.equal(ming.selfDraws, 0);
+  assert.equal(alvis.handsPlayed, 4);
+  assert.equal(ming.handsPlayed, 4);
+  assert.equal(alvis.selfDrawAverage, 4);
+  assert.equal(ming.selfDrawAverage, null);
+  assert.deepEqual(ranking.selfDrawRows.map((row) => row.id), ["ALVIS", "BAK", "MING", "SAI"]);
+  assert.equal(ranking.kongRankingApplies, false);
+  assert.deepEqual(ranking.kongRows, []);
+});
+
+test("self-draw average uses only hands the player sat for after a substitution", () => {
+  const summary = finishedGameSummary(canonicalGame({
+    version: 1,
+    ruleId: "guangdong",
+    players: ["東", "新人", "西", "北"],
+    cap: 8,
+    stakeId: "256",
+    started: true,
+    playerIds: ["ALVIS", "REX", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "h1", kind: "win", winnerId: 1, winBy: "self-draw", discarderId: null, declaredFan: 3 },
+      { id: "h2", kind: "draw" },
+      { id: "h3", kind: "win", winnerId: 1, winBy: "self-draw", discarderId: null, declaredFan: 4 },
+      { id: "h4", kind: "win", winnerId: 0, winBy: "bao-self-draw", discarderId: 2, declaredFan: 5 },
+    ],
+    substitutions: [{ id: "s1", seat: 1, at: 2, left: "南", leftId: "MING" }],
+  }), {
+    id: "g-sub-self",
+    finishedAt: "2027-01-04T04:00:00.000Z",
+  });
+  const ranking = rankingFromSummaries([summary], "ALVIS");
+  const ming = ranking.rows.find((row) => row.id === "MING");
+  const rex = ranking.rows.find((row) => row.id === "REX");
+  const alvis = ranking.rows.find((row) => row.id === "ALVIS");
+  assert.equal(ming.sessions, 1);
+  assert.equal(rex.sessions, 1);
+  assert.equal(ming.handsPlayed, 2);
+  assert.equal(ming.selfDraws, 1);
+  assert.equal(ming.selfDrawAverage, 2);
+  assert.equal(rex.handsPlayed, 2);
+  assert.equal(rex.selfDraws, 1);
+  assert.equal(rex.selfDrawAverage, 2);
+  assert.equal(alvis.selfDraws, 0);
+  assert.equal(alvis.selfDrawAverage, null);
+  assert.equal(alvis.handsPlayed, 4);
+});
+
+test("mainland kong ranking splits 包槓, 暗槓, and 補槓 and keeps kongs with the opener", () => {
+  const summary = finishedGameSummary(canonicalGame({
+    version: 1,
+    ruleId: "mainland",
+    players: ["東", "新人", "西", "北"],
+    stakeId: "10-20",
+    started: true,
+    playerIds: ["ALVIS", "REX", "SAI", "BAK"],
+    idLocked: [true, true, true, true],
+    hands: [
+      { id: "k1", kind: "kong", kongBy: "exposed", playerId: 1, discarderId: 0 },
+      { id: "k2", kind: "kong", kongBy: "added", playerId: 1, discarderId: null },
+      { id: "k3", kind: "kong", kongBy: "concealed", playerId: 1, discarderId: null },
+      { id: "h1", kind: "win", winnerId: 0, winBy: "self-draw", discarderId: null },
+    ],
+    substitutions: [{ id: "s1", seat: 1, at: 2, left: "南", leftId: "MING" }],
+  }), {
+    id: "g-kong-rank",
+    finishedAt: "2027-02-01T04:00:00.000Z",
+    ruleId: "mainland",
+  });
+  const ranking = rankingFromSummaries([summary], "ALVIS", new Map(), "mainland");
+  assert.equal(ranking.kongRankingApplies, true);
+  const ming = ranking.kongRows.find((row) => row.id === "MING");
+  const rex = ranking.kongRows.find((row) => row.id === "REX");
+  const alvis = ranking.kongRows.find((row) => row.id === "ALVIS");
+  assert.equal(ming.exposedKongs, 1);
+  assert.equal(ming.addedKongs, 1);
+  assert.equal(ming.concealedKongs, 0);
+  assert.equal(ming.kongs, 2);
+  assert.equal(rex.concealedKongs, 1);
+  assert.equal(rex.kongs, 1);
+  assert.equal(alvis.kongs, 0);
+  assert.equal(alvis.handsPlayed, 1);
+  assert.equal(ming.handsPlayed, 0);
+  assert.deepEqual(ranking.kongRows.map((row) => row.id).slice(0, 2), ["MING", "REX"]);
+  assert.deepEqual(ranking.rows.map((row) => row.id), ranking.rows.slice().sort((a, b) => b.money - a.money || a.id.localeCompare(b.id)).map((row) => row.id));
+});
+
+test("ranking board keeps self-draw and kong stats inside the selected ruleset and year", () => {
+  const board = rankingBoardFromSummaries([
+    summary("gd-2027", [
+      { id: "ALVIS", nickname: "東仔", money: 40 },
+      { id: "MING", nickname: "南", money: -40 },
+    ], {
+      finishedAt: "2027-01-02T04:00:00.000Z",
+      ruleId: "guangdong",
+      hands: [
+        {
+          id: "g1",
+          kind: "win",
+          winBy: "self-draw",
+          winnerPlayerId: "MING",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+      ],
+    }),
+    summary("ml-2027", [
+      { id: "ALVIS", nickname: "東仔", money: 80 },
+      { id: "MING", nickname: "南", money: -80 },
+    ], {
+      finishedAt: "2027-03-01T04:00:00.000Z",
+      ruleId: "mainland",
+      hands: [
+        {
+          id: "k1",
+          kind: "kong",
+          kongBy: "exposed",
+          playerPlayerId: "ALVIS",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+        {
+          id: "m1",
+          kind: "win",
+          winBy: "self-draw",
+          winnerPlayerId: "ALVIS",
+          seatPlayerIds: ["ALVIS", "MING", "SAI", "BAK"],
+        },
+      ],
+    }),
+    summary("gd-2026", [
+      { id: "ALVIS", nickname: "東仔", money: 12 },
+      { id: "BOB", nickname: "西", money: -12 },
+    ], {
+      finishedAt: "2026-12-20T04:00:00.000Z",
+      ruleId: "guangdong",
+      hands: [
+        {
+          id: "g2",
+          kind: "win",
+          winBy: "self-draw",
+          winnerPlayerId: "ALVIS",
+          seatPlayerIds: ["ALVIS", "BOB", "SAI", "BAK"],
+        },
+        {
+          id: "g3",
+          kind: "win",
+          winBy: "self-draw",
+          winnerPlayerId: "ALVIS",
+          seatPlayerIds: ["ALVIS", "BOB", "SAI", "BAK"],
+        },
+      ],
+    }),
+  ], "ALVIS");
+  const guangdong2027 = board.byRule.guangdong.years["2027"];
+  const mainland2027 = board.byRule.mainland.years["2027"];
+  const guangdong2026 = board.byRule.guangdong.years["2026"];
+  assert.equal(guangdong2027.rows.find((row) => row.id === "ALVIS").sessions, 1);
+  assert.equal(guangdong2027.rows.find((row) => row.id === "MING").selfDraws, 1);
+  assert.equal(guangdong2027.rows.find((row) => row.id === "ALVIS").selfDraws, 0);
+  assert.equal(guangdong2027.kongRankingApplies, false);
+  assert.equal(mainland2027.rows.find((row) => row.id === "ALVIS").selfDraws, 1);
+  assert.equal(mainland2027.rows.find((row) => row.id === "ALVIS").exposedKongs, 1);
+  assert.equal(mainland2027.kongRankingApplies, true);
+  assert.equal(guangdong2026.rows.find((row) => row.id === "ALVIS").selfDraws, 2);
+  assert.equal(guangdong2026.rows.find((row) => row.id === "ALVIS").sessions, 1);
+  assert.equal(board.rows.find((row) => row.id === "ALVIS").selfDraws, 0);
+});
+
 test("client ranking board uses the same 2027 default and split", () => {
   const records = loadClientRecords();
   assert.equal(records.rankingDefaultYear(), "2027");
@@ -219,7 +436,10 @@ test("client ranking board uses the same 2027 default and split", () => {
   ], "ALVIS");
   assert.equal(board.defaultYear, "2027");
   assert.equal(board.rows[0].money, 16);
+  assert.equal(board.rows[0].sessions, 1);
   assert.equal(board.byRule.mainland.years["2027"].rows[0].money, 50);
+  assert.equal(board.byRule.guangdong.years["2027"].kongRankingApplies, false);
+  assert.equal(board.byRule.mainland.years["2027"].kongRankingApplies, true);
 });
 
 test("the same PayMe link cannot belong to two IDs", async () => {

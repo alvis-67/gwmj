@@ -921,9 +921,104 @@
     return Object.keys(ids);
   }
 
-  function rankingFromSummaries(summaries, playerId) {
+  function isDealHand(hand) {
+    return Boolean(hand) && (hand.kind === "win" || hand.kind === "draw");
+  }
+
+  function rankingKongApplies(summaries, ruleId) {
+    if (ruleId === "mainland") return true;
+    if (ruleId === "guangdong") return false;
+    var list = summaries || [];
+    for (var i = 0; i < list.length; i += 1) {
+      if (recordRuleId(list[i]) === "mainland") return true;
+    }
+    return false;
+  }
+
+  function emptyRankingSlice(kongRankingApplies) {
+    return {
+      empty: true,
+      metric: "shared-session-money",
+      tieBreak: "id-asc",
+      rows: [],
+      selfDrawRows: [],
+      kongRows: [],
+      kongRankingApplies: Boolean(kongRankingApplies),
+    };
+  }
+
+  function rankingPlayerStats(shared, id) {
+    var money = 0;
+    var nickname = "";
+    var sessions = 0;
+    var handsPlayed = 0;
+    var selfDraws = 0;
+    var exposedKongs = 0;
+    var concealedKongs = 0;
+    var addedKongs = 0;
+    for (var g = 0; g < shared.length; g += 1) {
+      var summary = shared[g];
+      if (idsInSummary(summary).indexOf(id) === -1) continue;
+      sessions += 1;
+      var players = summary.players || [];
+      for (var p = 0; p < players.length; p += 1) {
+        if (canonicalPlayerId(players[p] && players[p].id) !== id) continue;
+        money += Number(players[p].money) || 0;
+        if (!nickname && players[p].nickname) nickname = players[p].nickname;
+      }
+      var mainland = recordRuleId(summary) === "mainland";
+      var hands = summary.hands || [];
+      for (var h = 0; h < hands.length; h += 1) {
+        var hand = hands[h];
+        if (mainland && hand && hand.kind === "kong") {
+          if (kongPlayerId(hand) === id) {
+            if (hand.kongBy === "exposed") exposedKongs += 1;
+            else if (hand.kongBy === "concealed") concealedKongs += 1;
+            else if (hand.kongBy === "added") addedKongs += 1;
+          }
+          continue;
+        }
+        if (!isDealHand(hand)) continue;
+        if (!playerOnHand(summary, hand, id)) continue;
+        handsPlayed += 1;
+        if (hand.kind === "win" && hand.winBy === "self-draw" && winnerPlayerIdsOf(hand).indexOf(id) !== -1) {
+          selfDraws += 1;
+        }
+      }
+    }
+    var profile = window.gwmjPlayerIds && window.gwmjPlayerIds.localProfile
+      ? window.gwmjPlayerIds.localProfile(id)
+      : null;
+    if (profile && profile.nickname) nickname = profile.nickname;
+    return {
+      id: id,
+      nickname: nickname,
+      money: money,
+      sessions: sessions,
+      handsPlayed: handsPlayed,
+      selfDraws: selfDraws,
+      selfDrawAverage: selfDraws > 0 ? handsPlayed / selfDraws : null,
+      kongs: exposedKongs + concealedKongs + addedKongs,
+      exposedKongs: exposedKongs,
+      concealedKongs: concealedKongs,
+      addedKongs: addedKongs,
+    };
+  }
+
+  function rankedRankingRows(rows, compare) {
+    var sorted = rows.slice().sort(compare);
+    return sorted.map(function (row, index) {
+      var next = {};
+      for (var key in row) next[key] = row[key];
+      next.rank = index + 1;
+      return next;
+    });
+  }
+
+  function rankingFromSummaries(summaries, playerId, ruleId) {
     var wanted = canonicalPlayerId(playerId);
-    var empty = { empty: true, metric: "shared-session-money", tieBreak: "id-asc", rows: [] };
+    var kongRankingApplies = rankingKongApplies(summaries, ruleId);
+    var empty = emptyRankingSlice(kongRankingApplies);
     if (!wanted) return empty;
     var shared = [];
     var list = uniqueSummaries(summaries || []);
@@ -938,34 +1033,29 @@
     var allIds = Object.keys(seen);
     var others = allIds.filter(function (id) { return id !== wanted; });
     if (!others.length) return empty;
-    var rows = allIds.map(function (id) {
-      var money = 0;
-      var nickname = "";
-      for (var g = 0; g < shared.length; g += 1) {
-        var players = shared[g].players || [];
-        for (var p = 0; p < players.length; p += 1) {
-          if (canonicalPlayerId(players[p] && players[p].id) !== id) continue;
-          money += Number(players[p].money) || 0;
-          if (!nickname && players[p].nickname) nickname = players[p].nickname;
-        }
-      }
-      var profile = window.gwmjPlayerIds && window.gwmjPlayerIds.localProfile
-        ? window.gwmjPlayerIds.localProfile(id)
-        : null;
-      if (profile && profile.nickname) nickname = profile.nickname;
-      return { id: id, nickname: nickname, money: money };
-    });
-    rows.sort(function (a, b) {
+    var stats = allIds.map(function (id) { return rankingPlayerStats(shared, id); });
+    var rows = rankedRankingRows(stats, function (a, b) {
       if (b.money !== a.money) return b.money - a.money;
       return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
     });
+    var selfDrawRows = rankedRankingRows(stats, function (a, b) {
+      if (b.selfDraws !== a.selfDraws) return b.selfDraws - a.selfDraws;
+      return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    });
+    var kongRows = kongRankingApplies
+      ? rankedRankingRows(stats, function (a, b) {
+        if (b.kongs !== a.kongs) return b.kongs - a.kongs;
+        return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+      })
+      : [];
     return {
       empty: false,
       metric: "shared-session-money",
       tieBreak: "id-asc",
-      rows: rows.map(function (row, index) {
-        return { rank: index + 1, id: row.id, nickname: row.nickname, money: row.money };
-      }),
+      rows: rows,
+      selfDrawRows: selfDrawRows,
+      kongRows: kongRows,
+      kongRankingApplies: kongRankingApplies,
     };
   }
 
@@ -1040,15 +1130,11 @@
         byRule[rules[r]].years[years[y]] = rankingFromSummaries(
           summariesForRanking(summaries, rules[r], years[y]),
           playerId,
+          rules[r],
         );
       }
     }
-    var current = byRule[defaultRuleId].years[defaultYear] || {
-      empty: true,
-      metric: "shared-session-money",
-      tieBreak: "id-asc",
-      rows: [],
-    };
+    var current = byRule[defaultRuleId].years[defaultYear] || emptyRankingSlice(defaultRuleId === "mainland");
     return {
       empty: current.empty,
       metric: current.metric,

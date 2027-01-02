@@ -4265,7 +4265,7 @@ test("ranking board splits Guangdong and mainland by year and defaults to 2027",
     await clickButton(page, "登入");
     await page.waitForFunction(() => document.body.innerText.includes("已登入 RANK1"));
     await clickButton(page, "排名榜");
-    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 廣東牌 2027"]'));
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 銀碼排名 廣東牌 2027"]'));
     const defaultYear = await page.evaluate(() => document.querySelector('[aria-label="排名榜年份"] [aria-checked="true"]')?.textContent.trim() || "");
     const defaultRule = await page.evaluate(() => document.querySelector('[aria-label="排名榜玩法"] [aria-checked="true"]')?.textContent.trim() || "");
     const guangdong2027 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
@@ -4282,7 +4282,7 @@ test("ranking board splits Guangdong and mainland by year and defaults to 2027",
         .find((el) => el.textContent.trim() === "大陸牌");
       button?.click();
     });
-    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 大陸牌 2027"]'));
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 銀碼排名 大陸牌 2027"]'));
     const mainland2027 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
     assert.equal(mainland2027.includes("+$80"), true);
     assert.equal(mainland2027.includes("+$48"), false);
@@ -4294,12 +4294,168 @@ test("ranking board splits Guangdong and mainland by year and defaults to 2027",
         .find((el) => el.textContent.trim() === "廣東牌");
       button?.click();
     });
-    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 廣東牌 2026"]'));
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 銀碼排名 廣東牌 2026"]'));
     const guangdong2026 = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
     assert.equal(guangdong2026.includes("+$12"), true);
     assert.equal(guangdong2026.includes("BOB"), true);
     assert.equal(guangdong2026.includes("MING"), false);
     assert.equal(guangdong2026.includes("+$48"), false);
+  } finally {
+    await browser.close();
+    await server.close();
+    await pool.end();
+  }
+});
+
+test("ranking board shows 參與場數, 自摸排名, and mainland 開槓排名", { timeout: 120000 }, async () => {
+  const pool = openDatabase();
+  const server = await startApp(pool);
+  const browser = await launch();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (err) => {
+      throw err;
+    });
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(server.url, { waitUntil: "domcontentloaded" });
+    await page.evaluate(async () => {
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "RANK2", pin: "1234", nickname: "東仔" }),
+      });
+      await fetch("/api/players", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: "MING", pin: "5678", nickname: "南" }),
+      });
+      const records = [
+        {
+          id: "rank-stats-gd-2027",
+          finishedAt: "2027-01-02T04:00:00.000Z",
+          roomCode: "5555",
+          ruleId: "guangdong",
+          players: [
+            { id: "RANK2", nickname: "東仔", money: 24 },
+            { id: "MING", nickname: "南", money: -24 },
+          ],
+          hands: [
+            {
+              id: "gd-self",
+              kind: "win",
+              winBy: "self-draw",
+              winnerPlayerId: "RANK2",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "gd-bao",
+              kind: "win",
+              winBy: "bao-self-draw",
+              winnerPlayerId: "RANK2",
+              discarderPlayerId: "MING",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "gd-draw",
+              kind: "draw",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "gd-discard",
+              kind: "win",
+              winBy: "discard",
+              winnerPlayerId: "MING",
+              discarderPlayerId: "SAI",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+          ],
+        },
+        {
+          id: "rank-stats-ml-2027",
+          finishedAt: "2027-03-01T04:00:00.000Z",
+          roomCode: "6666",
+          ruleId: "mainland",
+          players: [
+            { id: "RANK2", nickname: "東仔", money: 50 },
+            { id: "MING", nickname: "南", money: -50 },
+          ],
+          hands: [
+            {
+              id: "ml-exposed",
+              kind: "kong",
+              kongBy: "exposed",
+              playerPlayerId: "RANK2",
+              discarderPlayerId: "MING",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "ml-concealed",
+              kind: "kong",
+              kongBy: "concealed",
+              playerPlayerId: "MING",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "ml-added",
+              kind: "kong",
+              kongBy: "added",
+              playerPlayerId: "RANK2",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+            {
+              id: "ml-self",
+              kind: "win",
+              winBy: "self-draw",
+              winnerPlayerId: "MING",
+              seatPlayerIds: ["RANK2", "MING", "SAI", "BAK"],
+            },
+          ],
+        },
+      ];
+      for (const summary of records) {
+        await fetch("/api/records", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ summary }),
+        });
+      }
+    });
+    await clickButton(page, "ID 登入");
+    await page.waitForSelector('input[aria-label="首頁玩家 ID"]');
+    await page.type('input[aria-label="首頁玩家 ID"]', "RANK2");
+    await page.type('input[aria-label="首頁 PIN"]', "1234");
+    await clickButton(page, "登入");
+    await page.waitForFunction(() => document.body.innerText.includes("已登入 RANK2"));
+    await clickButton(page, "排名榜");
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 銀碼排名 廣東牌 2027"]'));
+    const moneyText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(moneyText.includes("參與場數 1"), true);
+    assert.equal(moneyText.includes("+$24"), true);
+
+    await clickButton(page, "自摸排名");
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 自摸排名 廣東牌 2027"]'));
+    const selfDrawText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(selfDrawText.includes("總自摸 1 次"), true);
+    assert.equal(selfDrawText.includes("平均 4 鋪自摸一次"), true);
+    assert.equal(selfDrawText.includes("未有平均"), true);
+    assert.equal(selfDrawText.includes("包自摸另外記，唔計入自摸"), true);
+
+    await clickButton(page, "開槓排名");
+    await page.waitForFunction(() => document.body.innerText.includes("廣東牌唔記槓，開槓排名只適用大陸牌。"));
+    const guangdongKongText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(guangdongKongText.includes("總開槓"), false);
+
+    await page.evaluate(() => {
+      const button = [...document.querySelectorAll('.sheet [aria-label="排名榜玩法"] button')]
+        .find((el) => el.textContent.trim() === "大陸牌");
+      button?.click();
+    });
+    await page.waitForFunction(() => document.querySelector('[aria-label="排名榜 開槓排名 大陸牌 2027"]'));
+    const kongText = await page.evaluate(() => document.querySelector(".sheet")?.innerText || "");
+    assert.equal(kongText.includes("總開槓 2 次"), true);
+    assert.equal(kongText.includes("包槓 1 · 暗槓 0 · 補槓 1"), true);
+    assert.equal(kongText.includes("包槓 0 · 暗槓 1 · 補槓 0"), true);
+    assert.equal(kongText.includes("參與場數 1"), true);
   } finally {
     await browser.close();
     await server.close();
