@@ -107,6 +107,8 @@
 .home-rank-filters{display:grid;gap:8px;margin:8px 0 0}
 .home-rank-years{display:flex;flex-wrap:wrap;gap:8px}
 .home-rank-years .segment-btn{flex:1 1 72px;min-width:72px;min-height:44px}
+.home-rank-views{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.home-rank-views .segment-btn{min-height:44px;padding:8px 4px}
 .home-settings-form{display:grid;gap:8px;margin-top:8px}
 .home-settings-form input{background:#fff;border:1px solid #ddd3c3;border-radius:12px;width:100%;min-height:44px;padding:0 12px;font-size:1rem}
 .seat-grid{grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;display:grid}
@@ -1189,15 +1191,30 @@ function gwmjRankingHasUnlabeled(data, year) {
   return data.unlabeledYears.indexOf(String(year)) !== -1;
 }
 
+function gwmjRankingAverageLabel(row) {
+  if (!row || row.selfDrawAverage == null || !Number.isFinite(Number(row.selfDrawAverage))) return "未有平均";
+  var value = Math.round(Number(row.selfDrawAverage) * 100) / 100;
+  return "平均 " + value + " 鋪自摸一次";
+}
+
+function gwmjRankingViewRows(slice, view) {
+  if (!slice) return [];
+  if (view === "self-draw") return Array.isArray(slice.selfDrawRows) ? slice.selfDrawRows : [];
+  if (view === "kong") return Array.isArray(slice.kongRows) ? slice.kongRows : [];
+  return Array.isArray(slice.rows) ? slice.rows : [];
+}
+
 function GwmjHomeRankingSheet({ playerId, onClose }) {
   var loaded = l.useState(null), data = loaded[0], setData = loaded[1];
   var errState = l.useState(""), err = errState[0], setErr = errState[1];
   var ruleState = l.useState(gwmjRankingDefaultRuleId()), ruleId = ruleState[0], setRuleId = ruleState[1];
   var yearState = l.useState(gwmjRankingDefaultYear()), year = yearState[0], setYear = yearState[1];
+  var viewState = l.useState("money"), view = viewState[0], setView = viewState[1];
   l.useEffect(function () {
     var alive = true;
     setRuleId(gwmjRankingDefaultRuleId());
     setYear(gwmjRankingDefaultYear());
+    setView("money");
     Promise.resolve(window.gwmjPlayerIds.loadRanking(playerId)).then(function (result) {
       if (!alive) return;
       if (!result || !result.ok) {
@@ -1214,15 +1231,17 @@ function GwmjHomeRankingSheet({ playerId, onClose }) {
     return function () { alive = false; };
   }, [playerId]);
   var slice = gwmjRankingSlice(data, ruleId, year);
-  var rows = slice && Array.isArray(slice.rows) ? slice.rows : [];
+  var kongApplies = ruleId === "mainland" && slice && slice.kongRankingApplies !== false;
+  var rows = gwmjRankingViewRows(slice, view === "kong" && !kongApplies ? "money" : view);
   var years = gwmjRankingYears(data);
   var ruleLabel = ruleId === "mainland" ? "大陸牌" : "廣東牌";
   var boardHasRows = gwmjRankingBoardHasRows(data);
+  var viewLabel = view === "self-draw" ? "自摸排名" : view === "kong" ? "開槓排名" : "銀碼排名";
   return w.jsxs(Ce, {
     title: "排名榜",
     onClose: onClose,
     children: [
-      w.jsx("p", { className: "hint", children: "廣東牌同大陸牌分開計，再按年份分開。只計曾經同你一齊、並且已經儲存嘅完場。排名按呢啲場嘅累積銀碼，高嘅排先。銀碼相同就按 ID 字母順序。" }),
+      w.jsx("p", { className: "hint", children: "廣東牌同大陸牌分開計，再按年份分開。只計曾經同你一齊、並且已經儲存嘅完場。每位玩家都會顯示參與場數。銀碼排名按呢啲場嘅累積銀碼，高嘅排先。銀碼相同就按 ID 字母順序。" }),
       w.jsxs("div", {
         className: "home-rank-filters",
         children: [
@@ -1263,32 +1282,81 @@ function GwmjHomeRankingSheet({ playerId, onClose }) {
                 children: item + "年"
               }, item);
             })
+          }),
+          w.jsxs("div", {
+            className: "home-rank-views",
+            role: "radiogroup",
+            "aria-label": "排名榜種類",
+            children: [
+              w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": view === "money",
+                className: view === "money" ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setView("money"); },
+                children: "銀碼排名"
+              }),
+              w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": view === "self-draw",
+                className: view === "self-draw" ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setView("self-draw"); },
+                children: "自摸排名"
+              }),
+              w.jsx("button", {
+                type: "button",
+                role: "radio",
+                "aria-checked": view === "kong",
+                className: view === "kong" ? "segment-btn is-selected" : "segment-btn",
+                onClick: function () { setView("kong"); },
+                children: "開槓排名"
+              })
+            ]
           })
         ]
       }),
       ruleId !== "mainland" && gwmjRankingHasUnlabeled(data, year)
         ? w.jsx("p", { className: "hint", children: "舊紀錄冇玩法欄，當廣東牌。" })
         : null,
+      view === "self-draw"
+        ? w.jsx("p", { className: "hint", children: "自摸排名只計自摸食糊。包自摸另外記，唔計入自摸。平均係呢位玩家坐過嘅食糊同流局鋪數，除以自摸次數；槓唔計入鋪牌。未有自摸就未有平均。" })
+        : null,
+      view === "kong" && ruleId !== "mainland"
+        ? w.jsx("p", { className: "hint", children: "廣東牌唔記槓，開槓排名只適用大陸牌。" })
+        : null,
+      view === "kong" && ruleId === "mainland"
+        ? w.jsx("p", { className: "hint", children: "開槓排名計包槓、暗槓同補槓。包槓即係明槓。換人之後，槓仍然歸當時開槓嗰個 ID。" })
+        : null,
       !data ? w.jsx("p", { className: "hint", children: "載入緊排名榜…" }) : null,
       err ? w.jsx("p", { className: "form-error", role: "alert", children: err }) : null,
       data && !boardHasRows ? w.jsx("p", { className: "empty-history", children: "未有同你打過牌嘅完場紀錄。" }) : null,
-      data && boardHasRows && (slice.empty || rows.length === 0)
+      data && boardHasRows && (slice.empty || (slice.rows || []).length === 0)
         ? w.jsx("p", { className: "empty-history", children: year + "年未有同你打過嘅" + ruleLabel + "完場紀錄。" })
         : null,
-      rows.length ? w.jsx("ol", {
+      rows.length && !(view === "kong" && ruleId !== "mainland") ? w.jsx("ol", {
         className: "home-rank-list",
-        "aria-label": "排名榜 " + ruleLabel + " " + year,
+        "aria-label": "排名榜 " + viewLabel + " " + ruleLabel + " " + year,
         children: rows.map(function (row) {
           var money = Number(row.money) || 0;
+          var sessions = Number(row.sessions) || 0;
+          var primary = view === "self-draw"
+            ? "總自摸 " + (Number(row.selfDraws) || 0) + " 次"
+            : view === "kong"
+              ? "總開槓 " + (Number(row.kongs) || 0) + " 次"
+              : (money > 0 ? "+" : "") + "$" + money;
           return w.jsxs("li", {
             className: row.id === playerId ? "home-rank-row is-self" : "home-rank-row",
             children: [
               w.jsxs("strong", {
                 children: [
                   w.jsx("span", { children: row.rank + ". " + (row.nickname || row.id) }),
-                  w.jsx("span", { children: (money > 0 ? "+" : "") + "$" + money })
+                  w.jsx("span", { children: primary })
                 ]
               }),
+              w.jsx("span", { children: "參與場數 " + sessions }),
+              view === "self-draw" ? w.jsx("span", { children: gwmjRankingAverageLabel(row) }) : null,
+              view === "kong" ? w.jsx("span", { children: "包槓 " + (Number(row.exposedKongs) || 0) + " · 暗槓 " + (Number(row.concealedKongs) || 0) + " · 補槓 " + (Number(row.addedKongs) || 0) }) : null,
               w.jsx("span", { className: "id-small", children: row.id + (row.id === playerId ? " · 你" : "") })
             ]
           }, row.id);
